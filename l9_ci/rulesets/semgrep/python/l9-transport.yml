@@ -67,6 +67,17 @@ rules:
     # L9 node/peer/Gate destination or /execute route. It also covers put /
     # patch / request / stream, url= keywords, and requests.Session /
     # httpx.Client / AsyncClient instances created in scope.
+    #
+    # ci-core-analyze-01 lane L8 (M3): a call made through an IN-PROCESS client
+    # bound to an application object is no longer reported. Such a client can
+    # reach only the app it was given, so nothing is dispatched over the
+    # network: Cognitive.Engine.Graphs d10d88b tests post to the node's own
+    # /v1/execute ingress this way to probe auth, tenancy and forged claims.
+    # In-process means a httpx.Client / AsyncClient built with
+    # `transport=httpx.ASGITransport(...)` or `WSGITransport(...)`, inline or
+    # through a transport local, and entered or assigned in scope. Narrowed by
+    # code shape, never by path: tests stay in required scope, and a client
+    # without such a transport is still reported.
     mode: taint
     pattern-sources:
       # A destination literal: an internal service on the node port, a
@@ -181,6 +192,54 @@ rules:
           - metavariable-regex:
               metavariable: $PAYLOAD
               regex: ^(?!packet$)
+          - pattern-not-inside: |
+              with <... httpx.ASGITransport(...) ...> as $S:
+                ...
+          - pattern-not-inside: |
+              async with <... httpx.ASGITransport(...) ...> as $S:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              with httpx.$CLS(..., transport=$TRANSPORT, ...) as $S:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              async with httpx.$CLS(..., transport=$TRANSPORT, ...) as $S:
+                ...
+          - pattern-not-inside: |
+              $S = <... httpx.ASGITransport(...) ...>
+              ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              $S = httpx.$CLS(..., transport=$TRANSPORT, ...)
+              ...
+          - pattern-not-inside: |
+              with <... httpx.WSGITransport(...) ...> as $S:
+                ...
+          - pattern-not-inside: |
+              async with <... httpx.WSGITransport(...) ...> as $S:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              with httpx.$CLS(..., transport=$TRANSPORT, ...) as $S:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              async with httpx.$CLS(..., transport=$TRANSPORT, ...) as $S:
+                ...
+          - pattern-not-inside: |
+              $S = <... httpx.WSGITransport(...) ...>
+              ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              $S = httpx.$CLS(..., transport=$TRANSPORT, ...)
+              ...
           - focus-metavariable: $TARGET
       # request()/stream() take the HTTP verb first.
       - patterns:
@@ -208,4 +267,52 @@ rules:
           - metavariable-regex:
               metavariable: $PAYLOAD
               regex: ^(?!packet$)
+          - pattern-not-inside: |
+              with <... httpx.ASGITransport(...) ...> as $S:
+                ...
+          - pattern-not-inside: |
+              async with <... httpx.ASGITransport(...) ...> as $S:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              with httpx.$CLS(..., transport=$TRANSPORT, ...) as $S:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              async with httpx.$CLS(..., transport=$TRANSPORT, ...) as $S:
+                ...
+          - pattern-not-inside: |
+              $S = <... httpx.ASGITransport(...) ...>
+              ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              $S = httpx.$CLS(..., transport=$TRANSPORT, ...)
+              ...
+          - pattern-not-inside: |
+              with <... httpx.WSGITransport(...) ...> as $S:
+                ...
+          - pattern-not-inside: |
+              async with <... httpx.WSGITransport(...) ...> as $S:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              with httpx.$CLS(..., transport=$TRANSPORT, ...) as $S:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              async with httpx.$CLS(..., transport=$TRANSPORT, ...) as $S:
+                ...
+          - pattern-not-inside: |
+              $S = <... httpx.WSGITransport(...) ...>
+              ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              $S = httpx.$CLS(..., transport=$TRANSPORT, ...)
+              ...
           - focus-metavariable: $TARGET
