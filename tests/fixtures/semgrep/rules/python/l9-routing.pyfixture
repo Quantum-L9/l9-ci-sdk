@@ -1,0 +1,111 @@
+# Regression fixture for l9_ci/rulesets/semgrep/python/l9-routing.yml,
+# lane TESTS-SDK-ROUTING-2 (ci-core-analyze-01). Paired with l9-routing.py by
+# stem: `semgrep --test` reads both. The .pyfixture suffix keeps these
+# deliberate positives out of central analysis, CodeQL and bandit.
+#
+# Shapes are redacted from Quantum-L9/Enrichment.Inference.Engine b74e7997
+# (variable names kept; node name kept, it is not a credential). Scan INPUT
+# only, never imported.
+# ruff: noqa
+# type: ignore
+import httpx
+from fastapi.testclient import TestClient
+
+from somewhere import build_client, create_node_app, install_gate_only_ingress
+
+PEER = "http://peer-node.example"
+
+
+# --- AST-ROUTING-004: a same-module helper whose body returns TestClient(app) --
+# EIE tests/unit/test_gate_ingress.py:62-74. `_client()` builds the node app in
+# its own body and returns `TestClient(app)` with no other argument, so every
+# client it returns is in-process: it can reach only that app. Provable from
+# the helper's visible body, exactly as the existing `TestClient(<app>)` shape.
+def _client(*, key_ids="", environment="test", **overrides):
+    config = dict(environment=environment, **overrides)
+    app = create_node_app(config=config, auto_register_with_gate=False)
+    install_gate_only_ingress(app, config=config, gate_signing_key_ids=key_ids)
+    return TestClient(app)
+
+
+# test_gate_ingress.py:100,107,112,117,122: called and used in one expression.
+def test_gate_shaped_packet_reaches_the_sdk_route_intact(seen, body):
+    # ok: l9.routing.gateclient-bypass-execute
+    response = _client().post("/v1/execute", json=body)
+    assert response.status_code == 200
+
+
+# test_gate_ingress.py:128,130,132,145: bound to a local, then used.
+def test_rejects_key_id_that_is_not_a_gate_key(seen, body):
+    client = _client(key_ids="gate-v1, gate-v2")
+    # ok: l9.routing.gateclient-bypass-execute
+    peer = client.post("/v1/execute", json=body)
+    # ok: l9.routing.gateclient-bypass-execute
+    assert client.post("/v1/execute", json=body).is_success
+
+
+# test_gate_ingress.py:252,253,260: other verbs and bodies on the same client.
+def test_malformed_bodies_and_other_routes_are_left_to_the_sdk(seen):
+    client = _client()
+    # ok: l9.routing.gateclient-bypass-execute
+    assert client.post("/v1/execute", content=b"{not json").status_code == 400
+    # ok: l9.routing.gateclient-bypass-execute
+    assert client.post("/v1/execute", json=["not", "a", "packet"]).status_code != 403
+
+
+# A network client to a peer is dispatch, however it is spelled (mandatory).
+def network_clients_still_fire(body):
+    # ruleid: l9.routing.gateclient-bypass-execute
+    httpx.Client(base_url=PEER).post("/v1/execute", json=body)
+
+
+async def async_network_clients_still_fire(body):
+    # ruleid: l9.routing.gateclient-bypass-execute
+    await httpx.AsyncClient(base_url=PEER).post("/v1/execute", json=body)
+
+
+# A helper is in-process only when its body proves it. Each of these is not.
+def _remote_client():
+    return TestClient(create_node_app(), base_url="http://gate.internal")
+
+
+def _network_client():
+    return httpx.Client(base_url=PEER)
+
+
+def _imported_client():
+    return build_client()
+
+
+def helpers_that_are_not_in_process(body):
+    # ruleid: l9.routing.gateclient-bypass-execute
+    _remote_client().post("/v1/execute", json=body)
+    client = _network_client()
+    # ruleid: l9.routing.gateclient-bypass-execute
+    client.post("/v1/execute", json=body)
+    # ruleid: l9.routing.gateclient-bypass-execute
+    _imported_client().post("/v1/execute", json=body)
+
+
+# --- AST-ROUTING-003: an assert comparand states what a value IS -------------
+# EIE tests/services/test_gate_registration.py:92. The literal is the expected
+# side of an equality assertion; it configures and routes nothing.
+def test_registration_carries_eie_semantics(reg):
+    # ok: l9.routing.hardcoded-peer-node-url
+    assert reg.internal_url == "http://enrichment-engine:8000"
+
+
+# The same URL anywhere it can configure or route stays a finding.
+# ruleid: l9.routing.hardcoded-peer-node-url
+ENGINE_URL = "http://enrichment-engine:8000"
+
+
+def same_url_elsewhere_still_fires(Settings, body):
+    # test_gate_registration.py:73 shape: a dict value.
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    base = {"gate_internal_url": "http://enrichment-engine:8000"}
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    Settings(gate_internal_url="http://enrichment-engine:8000")
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    httpx.get("http://enrichment-engine:8000/api/v1/health")
+    return base

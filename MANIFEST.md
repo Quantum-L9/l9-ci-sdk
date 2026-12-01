@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 448
+Files: 449
 
 ## Contents
 
@@ -381,6 +381,7 @@ Files: 448
 - `tests/fixtures/semgrep/rules/python/l9-handler-signature.py`
 - `tests/fixtures/semgrep/rules/python/l9-logging.py`
 - `tests/fixtures/semgrep/rules/python/l9-routing.py`
+- `tests/fixtures/semgrep/rules/python/l9-routing.pyfixture`
 - `tests/fixtures/semgrep/rules/python/l9-transport.py`
 - `tests/fixtures/semgrep/rules/typescript/l9-baseline-security.jsfixture`
 - `tests/fixtures/semgrep/runtime/identity-map.yaml`
