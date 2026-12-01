@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 446
+Files: 447
 
 ## Contents
 
@@ -440,6 +440,7 @@ Files: 446
 - `tests/rulesets/test_packaging.py`
 - `tests/rulesets/test_rulepack_composition.py`
 - `tests/rulesets/test_semgrep_consumer_rulepack.py`
+- `tests/rulesets/test_semgrep_routing_identity_pin.py`
 - `tests/rulesets/test_semgrep_rule_fixtures.py`
 - `tests/rulesets/test_semgrep_rule_overlaps.py`
 - `tests/rulesets/test_semgrep_rule_precision.py`
