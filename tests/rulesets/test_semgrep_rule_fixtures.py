@@ -30,7 +30,7 @@ from l9_ci.rulesets.semgrep import ruleset_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "semgrep" / "rules" / "python"
-FIXTURED_RULE_FILES = ("l9-logging", "l9-routing")
+FIXTURED_RULE_FILES = ("l9-logging", "l9-routing", "l9-transport")
 
 _SEMGREP = shutil.which("semgrep")
 _needs_semgrep = pytest.mark.skipif(

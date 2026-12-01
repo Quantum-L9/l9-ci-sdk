@@ -165,3 +165,110 @@ async def node_dispatch_through_clients(settings, payload):
     with requests.Session() as s:
         # ruleid: l9.routing.requests-direct-node-dispatch
         s.post(settings.node_endpoint, json=payload)
+
+
+# --- ci-core-analyze-01 lane L8 (M3): in-process test ingress is not dispatch.
+# Redacted from the Quantum-L9/Cognitive.Engine.Graphs d10d88b test lines named
+# in docs/campaigns/last-mile-11-30-26/semgrep-triage-2026-11-30.md (variable
+# names kept; tenant ids and credentials replaced). Each client below is an
+# in-process ASGI/WSGI client bound to the application under test, so it can
+# reach only that app: no network dispatch happens.
+import pytest
+from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
+
+
+# tests/unit/test_node_app.py:168-169: TestClient(<app>) in a with block.
+def test_node_app_ingress(_app, ingress):
+    with TestClient(_app()) as client:
+        # ok: l9.routing.gateclient-bypass-execute
+        response = client.post("/v1/execute", json=ingress.model_dump_json_dict())
+    return response
+
+
+# tests/unit/test_api_error_handling.py:61-76: TestClient(app) built by a fixture.
+@pytest.fixture
+def test_client(mock_hook, create_app, settings):
+    app = create_app(lifecycle_hook=mock_hook, settings=settings)
+    return TestClient(app)
+
+
+def test_unknown_action_returns_400(test_client: TestClient, mock_hook) -> None:
+    response = test_client.post(
+        # ok: l9.routing.gateclient-bypass-execute
+        "/v1/execute",
+        json={"action": "nonexistent_action", "tenant": "tenant-a", "payload": {}},
+    )
+    return response
+
+
+# tests/unit/test_chassis_app.py:170-174: AsyncClient(transport=ASGITransport(app=app)).
+async def test_execute_success(app):
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as ac:
+        resp = await ac.post(
+            # ok: l9.routing.gateclient-bypass-execute, l9.routing.httpx-direct-node-dispatch
+            "/v1/execute",
+            json={"action": "health", "tenant": "tenant-a", "payload": {}},
+        )
+    return resp
+
+
+# tests/unit/test_chassis_auth_middleware.py:81-94: an ASGI client yielded by a fixture.
+@pytest.fixture
+async def client(app) -> AsyncClient:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+
+
+async def test_valid_key_passes(client: AsyncClient) -> None:
+    response = await client.post(
+        # ok: l9.routing.gateclient-bypass-execute
+        "/v1/execute",
+        json={"action": "health", "tenant": "tenant-a"},
+        headers={"Authorization": "Bearer <redacted>"},
+    )
+    return response
+
+
+# tests/unit/test_chassis_auth_middleware.py:229-233: ASGITransport bound to a local.
+async def test_empty_api_key_rejects_all(_build_test_app):
+    app = _build_test_app(api_key="")
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            # ok: l9.routing.gateclient-bypass-execute, l9.routing.httpx-direct-node-dispatch
+            "/v1/execute",
+            json={},
+            headers={"Authorization": "Bearer <redacted>"},
+        )
+    return response
+
+
+# tests/integration/test_gate_client.py:31: the value argument of monkeypatch.setenv.
+def test_get_gate_client_returns_client(monkeypatch):
+    # ok: l9.routing.hardcoded-peer-node-url
+    monkeypatch.setenv("GATE_URL", "http://test-gate:8000")
+    monkeypatch.setenv("L9_NODE_NAME", "test-node")
+
+
+def test_monkeypatch_setattr_value(monkeypatch, settings):
+    # ok: l9.routing.hardcoded-peer-node-url
+    monkeypatch.setattr(settings, "gate_url", "http://test-gate:8000")
+
+
+# Real dispatch keeps firing (lane L8 acceptance criterion 2).
+async def l8_real_dispatch_still_fires(payload):
+    async with httpx.AsyncClient() as peer:
+        # ruleid: l9.routing.gateclient-bypass-execute, l9.routing.httpx-direct-node-dispatch, l9.routing.hardcoded-peer-node-url
+        await peer.post("http://peer:8000/v1/execute", json=payload)
+    with TestClient(application, base_url="http://gate.internal") as remote:
+        # ruleid: l9.routing.gateclient-bypass-execute
+        remote.post("/v1/execute", json=payload)
+
+
+# A peer URL literal assigned to a module constant (in a test file or not).
+# ruleid: l9.routing.hardcoded-peer-node-url
+PEER_GATE_URL = "http://gate:8000"
