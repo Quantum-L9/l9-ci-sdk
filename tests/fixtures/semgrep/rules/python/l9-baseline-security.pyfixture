@@ -52,12 +52,15 @@ def actions_secret_references():
 
 
 def secret_shaped_values_behind_a_reference_prefix():
-    # A real token-shaped value that merely starts with "secrets." still fires:
-    # the suffix is no UPPER_SNAKE name but a mixed-case blob with digits.
+    # A secret-shaped value that merely starts with "secrets." or "vars." still
+    # fires: the suffix is no UPPER_SNAKE name. The values follow this rule's
+    # fixture convention (credential_values in l9-baseline-security.py): obvious
+    # documentation examples, low in entropy, so no secret scanner reads them as
+    # live credentials while the rule's value branches still match them.
     # ruleid: l9.baseline.python.hardcoded-credential
-    LEAKED_SECRET = "secrets.aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"
+    LEAKED_SECRET = "secrets.Example0Example0Example"
     # ruleid: l9.baseline.python.hardcoded-credential
-    LEAKED_TOKEN = "secrets.ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"
+    LEAKED_TOKEN = "secrets.sk-live-EXAMPLE-NOT-A-KEY-0000"
     # ruleid: l9.baseline.python.hardcoded-credential
-    LEAKED_API_KEY = "vars.Zk3pQ9rT5vX1yB7nM2wL8dF4gH6jK0sA"
+    LEAKED_API_KEY = "vars.Example0Example0Example"
     return LEAKED_SECRET, LEAKED_TOKEN, LEAKED_API_KEY

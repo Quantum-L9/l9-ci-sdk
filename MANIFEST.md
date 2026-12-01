@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 447
+Files: 448
 
 ## Contents
 
@@ -376,6 +376,7 @@ Files: 447
 - `tests/fixtures/semgrep/rules/packs/python-portable/l9-python-portable.py`
 - `tests/fixtures/semgrep/rules/precision/sha1_forms.pyfixture`
 - `tests/fixtures/semgrep/rules/python/l9-baseline-security.py`
+- `tests/fixtures/semgrep/rules/python/l9-baseline-security.pyfixture`
 - `tests/fixtures/semgrep/rules/python/l9-file-permissions.pyfixture`
 - `tests/fixtures/semgrep/rules/python/l9-handler-signature.py`
 - `tests/fixtures/semgrep/rules/python/l9-logging.py`
