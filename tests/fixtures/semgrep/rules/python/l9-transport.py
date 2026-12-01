@@ -54,3 +54,32 @@ def other_transport_rules(task):
     PacketEnvelope(payload=task)
     # ruleid: l9.transport.alternate-packet-contract
     AgentPacket(payload=task)
+
+
+# --- ci-core-analyze-01 lane L8 (M3): malformed bodies posted by an in-process
+# ASGI test client to prove the node's own ingress rejects them. Redacted from
+# Quantum-L9/Cognitive.Engine.Graphs d10d88b tests/unit/test_chassis_app.py
+# (lines 170-174 and 192-195; tenant ids replaced). The client can reach only
+# the app under test, so no execution boundary is crossed.
+from httpx import ASGITransport, AsyncClient
+
+
+async def test_execute_invalid_payload_returns_422(app):
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as ac:
+        # ok: l9.transport.raw-execute-dict-contract
+        resp = await ac.post("/v1/execute", json={"bad": "data"})
+    return resp
+
+
+async def test_execute_success(app):
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as ac:
+        resp = await ac.post(
+            # ok: l9.transport.raw-execute-dict-contract
+            "/v1/execute",
+            json={"action": "health", "tenant": "tenant-a", "payload": {}},
+        )
+    return resp
