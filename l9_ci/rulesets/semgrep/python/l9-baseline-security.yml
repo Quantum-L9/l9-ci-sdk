@@ -136,7 +136,12 @@ rules:
       # base64/hex-like literal with a digit, or a 32+ character literal with
       # a lowercase letter, a digit and punctuation and no "/" (a generated
       # Django SECRET_KEY; Codex review on #140).
-      - pattern-regex: '\b\w*(?i:secret|token|api_?key)\w*\s*=\s*["''](?![A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+["''])(?:(?:sk|pk|rk)[-_](?:live|test)[-_][^"''\s]{6,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[0-9A-Za-z_-]{30,}|glpat-[A-Za-z0-9_-]{20,}|django-insecure-[^"''\s]{20,}|(?=[^"''\s]*[a-z])(?=[^"''\s]*[0-9])(?=[^"''\s]*[!@#$%^&*()=+])[^"''\s/]{32,}|(?=[^"''\s]*[a-z])(?=[^"''\s]*[A-Z])(?=[^"''\s]*[0-9])[^"''\s]{12,}|(?=[^"''\s]*[0-9])(?=[^"''\s]*[A-Za-z])[A-Za-z0-9+/=_-]{32,})["'']'
+      # A GitHub Actions reference is not a credential: "secrets.NAME" or
+      # "vars.NAME", bare or as "${{ secrets.NAME }}" with or without inner
+      # spaces, where NAME is UPPER_SNAKE (the same shape as the environment
+      # variable exemption). Anything else after the prefix (a token blob)
+      # still fires. Fixture: l9-baseline-security.pyfixture (case 1).
+      - pattern-regex: '\b\w*(?i:secret|token|api_?key)\w*\s*=\s*["''](?![A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+["''])(?!(?:(?:secrets|vars)\.[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|\$\{\{\s*(?:secrets|vars)\.[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\s*\}\})["''])(?:(?:sk|pk|rk)[-_](?:live|test)[-_][^"''\s]{6,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[0-9A-Za-z_-]{30,}|glpat-[A-Za-z0-9_-]{20,}|django-insecure-[^"''\s]{20,}|(?=[^"''\s]*[a-z])(?=[^"''\s]*[0-9])(?=[^"''\s]*[!@#$%^&*()=+])[^"''\s/]{32,}|(?=[^"''\s]*[a-z])(?=[^"''\s]*[A-Z])(?=[^"''\s]*[0-9])[^"''\s]{12,}|(?=[^"''\s]*[0-9])(?=[^"''\s]*[A-Za-z])[A-Za-z0-9+/=_-]{32,})["'']'
 
   - id: l9.baseline.python.tls-verify-disabled
     languages: [python]
