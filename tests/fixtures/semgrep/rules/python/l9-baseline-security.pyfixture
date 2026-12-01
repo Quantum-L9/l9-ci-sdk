@@ -1,0 +1,63 @@
+# Regression fixture for l9_ci/rulesets/semgrep/python/l9-baseline-security.yml
+# (L9-PYTHON-HARDCODED-CREDENTIAL, l9.baseline.python.hardcoded-credential).
+#
+# Run with: semgrep --test --config l9_ci/rulesets/semgrep/python \
+#               tests/fixtures/semgrep/rules/python
+# (tests/rulesets/test_semgrep_rule_fixtures.py does exactly this.)
+#
+# Why .pyfixture, not .py (route A, CTO 2026-12-01; precedent
+# l9-file-permissions.pyfixture): the ruleid lines below ARE credential-shaped
+# values, on purpose. As .py they are new findings of a rule that blocks in
+# Core's central analysis, which selects Python by the .py extension, as
+# CodeQL and bandit do, so a tests-first or rule PR could never pass the
+# central gate while they stay. semgrep --test pairs this file with
+# l9-baseline-security.yml by stem and parses it with the rule's own
+# `languages: [python]`. The .py fixture of the same stem is unchanged.
+# Scan INPUT only, never imported, and listed in .semgrepignore.
+# ruff: noqa
+# type: ignore
+
+
+# --- SDK rule case 1 (master + Cursor-Governance CTO, 2026-12-01): a GitHub
+# Actions REFERENCE string is not a credential. Real call site:
+# Quantum-L9/Cursor-Governance 8a5ac6f8 tests/skills/dotgithub_read_secret.py:17,
+# a reference compared against workflow text (lines 21 and 29 build
+# "${{ secrets.X }}" from it). It hits the mixed-case-plus-digit 12+ branch; the
+# environment-variable-name exemption misses it because of the "secrets." prefix.
+# More cases for this rule (EIE / CEG triage) join below this block.
+def actions_secret_references():
+    # Verbatim: Cursor-Governance 8a5ac6f8 tests/skills/dotgithub_read_secret.py:17
+    # ok: l9.baseline.python.hardcoded-credential
+    DOTGITHUB_READ_SECRET = "secrets.L9_GITHUB_READ_TOKEN"
+    # ok: l9.baseline.python.hardcoded-credential
+    SONAR_TOKEN_SECRET = "secrets.SONAR_TOKEN"
+    # ok: l9.baseline.python.hardcoded-credential
+    APP_KEY_SECRET = "secrets.L9_APP_PRIVATE_KEY_2"
+    # The expression form of the same reference (built at :29 of the call site).
+    # ok: l9.baseline.python.hardcoded-credential
+    READ_TOKEN_EXPRESSION = "${{ secrets.L9_GITHUB_READ_TOKEN }}"
+    # ok: l9.baseline.python.hardcoded-credential
+    READ_TOKEN_EXPRESSION_TIGHT = "${{secrets.L9_GITHUB_READ_TOKEN}}"
+    # An Actions configuration-variable reference: non-secret by definition.
+    # ok: l9.baseline.python.hardcoded-credential
+    API_KEY_VARIABLE = "vars.L9_API_KEY_ID_1"
+    return (
+        DOTGITHUB_READ_SECRET,
+        SONAR_TOKEN_SECRET,
+        APP_KEY_SECRET,
+        READ_TOKEN_EXPRESSION,
+        READ_TOKEN_EXPRESSION_TIGHT,
+        API_KEY_VARIABLE,
+    )
+
+
+def secret_shaped_values_behind_a_reference_prefix():
+    # A real token-shaped value that merely starts with "secrets." still fires:
+    # the suffix is no UPPER_SNAKE name but a mixed-case blob with digits.
+    # ruleid: l9.baseline.python.hardcoded-credential
+    LEAKED_SECRET = "secrets.aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"
+    # ruleid: l9.baseline.python.hardcoded-credential
+    LEAKED_TOKEN = "secrets.ghp_aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5"
+    # ruleid: l9.baseline.python.hardcoded-credential
+    LEAKED_API_KEY = "vars.Zk3pQ9rT5vX1yB7nM2wL8dF4gH6jK0sA"
+    return LEAKED_SECRET, LEAKED_TOKEN, LEAKED_API_KEY
