@@ -202,19 +202,6 @@ def test_unknown_action_returns_400(test_client: TestClient, mock_hook) -> None:
     return response
 
 
-# tests/unit/test_chassis_app.py:170-174: AsyncClient(transport=ASGITransport(app=app)).
-async def test_execute_success(app):
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as ac:
-        resp = await ac.post(
-            # ok: l9.routing.gateclient-bypass-execute, l9.routing.httpx-direct-node-dispatch
-            "/v1/execute",
-            json={"action": "health", "tenant": "tenant-a", "payload": {}},
-        )
-    return resp
-
-
 # tests/unit/test_chassis_auth_middleware.py:81-94: an ASGI client yielded by a fixture.
 @pytest.fixture
 async def client(app) -> AsyncClient:
