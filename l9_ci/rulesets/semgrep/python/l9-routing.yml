@@ -341,12 +341,26 @@ rules:
     # nothing. Narrowed by code shape, never by path: the same literal in a
     # module constant, a call argument or anywhere else, in a test file or
     # not, is still reported.
-    patterns:
-      - pattern-regex: 'http://[a-z0-9-]+:8000|https://[a-z0-9-]+\.internal'
-      # The whole call is excluded; its only URL-bearing argument is the value
-      # (an env var or attribute name is never a URL).
-      - pattern-not-inside: monkeypatch.setenv(...)
-      - pattern-not-inside: monkeypatch.setattr(...)
+    #
+    # TESTS-SDK-ROUTING-2: nor when the literal is the whole right-hand
+    # comparand of `assert <expr> == "<url>"` (Enrichment.Inference.Engine
+    # b74e7997 tests/services/test_gate_registration.py:92). That states what a
+    # value IS; it configures and routes nothing. A URL inside the assert's
+    # left-hand expression (a call argument there) is still reported by the
+    # second branch, and `!=`, a module constant, a dict value, a keyword
+    # argument or an HTTP call argument are reported as before.
+    pattern-either:
+      - patterns:
+          - pattern-regex: 'http://[a-z0-9-]+:8000|https://[a-z0-9-]+\.internal'
+          # The whole call is excluded; its only URL-bearing argument is the value
+          # (an env var or attribute name is never a URL).
+          - pattern-not-inside: monkeypatch.setenv(...)
+          - pattern-not-inside: monkeypatch.setattr(...)
+          - pattern-not-inside: assert $X == "..."
+      - patterns:
+          - pattern: assert $X == "..."
+          - focus-metavariable: $X
+          - pattern-regex: 'http://[a-z0-9-]+:8000|https://[a-z0-9-]+\.internal'
 
   - id: l9.routing.gateclient-bypass-execute
     languages: [python]
@@ -585,4 +599,229 @@ rules:
                 ...
                 with $FACTORY(...) as $CLIENT:
                   ...
+          # TESTS-SDK-ROUTING-2: a receiver built by calling something (a
+          # same-module helper, a constructor, an imported factory) leaves this
+          # sink. The two sinks below re-report it unless the helper's own body
+          # proves an in-process TestClient.
+          - pattern-not-inside: $FACTORY(...).$METHOD(...)
+          - pattern-not-inside: |
+              $CLIENT = $FACTORY(...)
+              ...
+          - focus-metavariable: $TARGET
+      # TESTS-SDK-ROUTING-2: a receiver returned by a call is reported unless
+      # the module defines that exact helper and its body returns
+      # fastapi/starlette TestClient(<app>) with no other argument (EIE
+      # b74e7997 tests/unit/test_gate_ingress.py:62-74 `_client()`), or one of
+      # the in-process shapes above applies. A helper that is imported, or
+      # returns anything else, stays a finding.
+      - patterns:
+          - pattern-either:
+              - pattern: $FACTORY(...).$METHOD($TARGET, ...)
+              - pattern: $FACTORY(...).$METHOD($VERB, $TARGET, ...)
+              - pattern: $FACTORY(...).$METHOD(..., url=$TARGET, ...)
+              - patterns:
+                  - pattern-inside: |
+                      $CLIENT = $FACTORY(...)
+                      ...
+                  - pattern-either:
+                      - pattern: $CLIENT.$METHOD($TARGET, ...)
+                      - pattern: $CLIENT.$METHOD($VERB, $TARGET, ...)
+                      - pattern: $CLIENT.$METHOD(..., url=$TARGET, ...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(post|put|patch|request|send|stream)$
+          - pattern-not-inside: |
+              @$CLIENT.$METHOD(...)
+              def $HANDLER(...):
+                  ...
+          - pattern-not-inside: |
+              def $FACTORY(...):
+                ...
+                return fastapi.testclient.TestClient($APP)
+              ...
+          - pattern-not-inside: |
+              def $FACTORY(...):
+                ...
+                return starlette.testclient.TestClient($APP)
+              ...
+          - pattern-not-inside: |
+              with <... httpx.ASGITransport(...) ...> as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              async with <... httpx.ASGITransport(...) ...> as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              with httpx.$CLS(..., transport=$TRANSPORT, ...) as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              async with httpx.$CLS(..., transport=$TRANSPORT, ...) as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              $CLIENT = <... httpx.ASGITransport(...) ...>
+              ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.ASGITransport(...)
+              ...
+              $CLIENT = httpx.$CLS(..., transport=$TRANSPORT, ...)
+              ...
+          - pattern-not-inside: |
+              with <... httpx.WSGITransport(...) ...> as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              async with <... httpx.WSGITransport(...) ...> as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              with httpx.$CLS(..., transport=$TRANSPORT, ...) as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              async with httpx.$CLS(..., transport=$TRANSPORT, ...) as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              $CLIENT = <... httpx.WSGITransport(...) ...>
+              ...
+          - pattern-not-inside: |
+              $TRANSPORT = httpx.WSGITransport(...)
+              ...
+              $CLIENT = httpx.$CLS(..., transport=$TRANSPORT, ...)
+              ...
+          - pattern-not-inside: |
+              def $FUNC(..., $CLIENT: fastapi.testclient.TestClient, ...):
+                ...
+          - pattern-not-inside: |
+              with fastapi.testclient.TestClient($APP) as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              $CLIENT = fastapi.testclient.TestClient($APP)
+              ...
+          - pattern-not-inside: |
+              fastapi.testclient.TestClient($APP).$METHOD(...)
+          - pattern-not-inside: |
+              def $FUNC(..., $CLIENT: starlette.testclient.TestClient, ...):
+                ...
+          - pattern-not-inside: |
+              with starlette.testclient.TestClient($APP) as $CLIENT:
+                ...
+          - pattern-not-inside: |
+              $CLIENT = starlette.testclient.TestClient($APP)
+              ...
+          - pattern-not-inside: |
+              starlette.testclient.TestClient($APP).$METHOD(...)
+          - pattern-not-inside: |
+              def $CLIENT(...):
+                ...
+                <... httpx.ASGITransport(...) ...>
+                ...
+              ...
+              def $FUNC(..., $CLIENT, ...):
+                ...
+          - pattern-not-inside: |
+              def $CLIENT(...):
+                ...
+                async with <... httpx.ASGITransport(...) ...> as $INNER:
+                  ...
+                ...
+              ...
+              def $FUNC(..., $CLIENT, ...):
+                ...
+          - pattern-not-inside: |
+              def $CLIENT(...):
+                ...
+                <... httpx.WSGITransport(...) ...>
+                ...
+              ...
+              def $FUNC(..., $CLIENT, ...):
+                ...
+          - pattern-not-inside: |
+              def $CLIENT(...):
+                ...
+                with <... httpx.WSGITransport(...) ...> as $INNER:
+                  ...
+                ...
+              ...
+              def $FUNC(..., $CLIENT, ...):
+                ...
+          - pattern-not-inside: |
+              def $FACTORY(...):
+                ...
+                <... httpx.ASGITransport(...) ...>
+                ...
+              ...
+              def $FUNC(...):
+                ...
+                async with $FACTORY(...) as $CLIENT:
+                  ...
+          - pattern-not-inside: |
+              def $FACTORY(...):
+                ...
+                async with <... httpx.ASGITransport(...) ...> as $INNER:
+                  ...
+                ...
+              ...
+              def $FUNC(...):
+                ...
+                async with $FACTORY(...) as $CLIENT:
+                  ...
+          - pattern-not-inside: |
+              def $FACTORY(...):
+                ...
+                <... httpx.WSGITransport(...) ...>
+                ...
+              ...
+              def $FUNC(...):
+                ...
+                with $FACTORY(...) as $CLIENT:
+                  ...
+          - pattern-not-inside: |
+              def $FACTORY(...):
+                ...
+                with <... httpx.WSGITransport(...) ...> as $INNER:
+                  ...
+                ...
+              ...
+              def $FUNC(...):
+                ...
+                with $FACTORY(...) as $CLIENT:
+                  ...
+          - focus-metavariable: $TARGET
+      # ...and the proof holds only when EVERY return in that helper's body is
+      # TestClient(<app>): a helper with any other return (a branch returning a
+      # network client) is reported.
+      - patterns:
+          - pattern-either:
+              - pattern: $FACTORY(...).$METHOD($TARGET, ...)
+              - pattern: $FACTORY(...).$METHOD($VERB, $TARGET, ...)
+              - pattern: $FACTORY(...).$METHOD(..., url=$TARGET, ...)
+              - patterns:
+                  - pattern-inside: |
+                      $CLIENT = $FACTORY(...)
+                      ...
+                  - pattern-either:
+                      - pattern: $CLIENT.$METHOD($TARGET, ...)
+                      - pattern: $CLIENT.$METHOD($VERB, $TARGET, ...)
+                      - pattern: $CLIENT.$METHOD(..., url=$TARGET, ...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(post|put|patch|request|send|stream)$
+          - pattern-not-inside: |
+              @$CLIENT.$METHOD(...)
+              def $HANDLER(...):
+                  ...
+          - pattern-inside: |
+              def $FACTORY(...):
+                $...BODY
+              ...
+          - metavariable-pattern:
+              metavariable: $...BODY
+              patterns:
+                - pattern: return $RET
+                - pattern-not: return fastapi.testclient.TestClient($APP)
+                - pattern-not: return starlette.testclient.TestClient($APP)
           - focus-metavariable: $TARGET
