@@ -260,13 +260,14 @@ def test_monkeypatch_setattr_value(monkeypatch, settings):
 
 
 # Real dispatch keeps firing (lane L8 acceptance criterion 2).
-async def l8_real_dispatch_still_fires(payload):
+# The body is a TransportPacket: these cases are about the destination only.
+async def l8_real_dispatch_still_fires(packet):
     async with httpx.AsyncClient() as peer:
         # ruleid: l9.routing.gateclient-bypass-execute, l9.routing.httpx-direct-node-dispatch, l9.routing.hardcoded-peer-node-url
-        await peer.post("http://peer:8000/v1/execute", json=payload)
+        await peer.post("http://peer:8000/v1/execute", json=packet)
     with TestClient(application, base_url="http://gate.internal") as remote:
         # ruleid: l9.routing.gateclient-bypass-execute
-        remote.post("/v1/execute", json=payload)
+        remote.post("/v1/execute", json=packet)
 
 
 # A peer URL literal assigned to a module constant (in a test file or not).

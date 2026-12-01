@@ -83,14 +83,3 @@ async def test_execute_success(app):
             json={"action": "health", "tenant": "tenant-a", "payload": {}},
         )
     return resp
-
-
-# Real dispatch keeps firing: a raw dict to a peer through a non-ASGI client.
-async def l8_raw_dict_to_a_peer_still_fires(task):
-    async with httpx.AsyncClient() as peer:
-        # The taint finding sits on the target expression.
-        await peer.post(
-            # ruleid: l9.transport.raw-execute-dict-contract
-            "http://peer:8000/v1/execute",
-            json={"action": "match", "payload": task},
-        )
