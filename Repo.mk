@@ -21,8 +21,8 @@
 # test-fast selects every test folder (docs/ci/SDK-PR-COVERAGE.md). Tests that
 # run the real Semgrep binary carry the `semgrep` marker
 # (tests/semgrep_requirement.py): they skip in test-fast, which has no Semgrep
-# binary, and ci.yml's semgrep rule fixtures step runs them all with
-# `-m semgrep` on every PR. tests/repository/test_pr_test_coverage.py fails on
+# binary, and ci.yml's semgrep rule fixtures step runs them all through
+# `make repo-test-semgrep` (`-m semgrep` over the same list) on every PR. tests/repository/test_pr_test_coverage.py fails on
 # any collected test file this list does not select.
 # The pre-V2 meanings of the facade names this file used to define:
 #
@@ -64,7 +64,7 @@ export PYTHONPATH := $(CURDIR)$(if $(PYTHONPATH),:$(PYTHONPATH),)
 
 PC_RUN = $(PRE_COMMIT_BIN) run --all-files
 
-.PHONY: repo-setup repo-validate repo-check repo-test-fast repo-test \
+.PHONY: repo-setup repo-validate repo-check repo-test-fast repo-test repo-test-semgrep \
 	deps install-hooks doctor bootstrap ensure-toolchain \
 	fmt hooks ensure-clean typecheck yaml-test compile manifest-check \
 	check-full ci push \
@@ -86,6 +86,9 @@ repo-check: ## Non-mutating static gate: ruff check, ruff format --check, mypy l
 
 repo-test-fast: ## PR selection (PYTHONPATH=.): every test folder; Semgrep-marked tests skip without semgrep
 	$(PYTHON) -m pytest -q $(PYTEST_FAST_PATHS) $(PYTEST_ARGS)
+
+repo-test-semgrep: ## Every `semgrep`-marked test in the PR selection (ci.yml semgrep step; needs semgrep)
+	$(PYTHON) -m pytest -q -p no:cacheprovider -m semgrep $(PYTEST_FAST_PATHS) $(PYTEST_ARGS)
 
 repo-test: ## pytest, the whole suite (PYTHONPATH=.)
 	$(PYTHON) -m pytest -q $(PYTEST_ARGS)

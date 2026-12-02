@@ -18,7 +18,8 @@ Lane `SDK-PR-COVERAGE` (master ruling 2026-12-02). Base: `origin/main` `e9407b71
   `tests.semgrep_requirement.requires_semgrep`. The decorator marks the test
   `semgrep` and skips it where no `semgrep` is on PATH. With
   `L9_REQUIRE_SEMGREP=1`, a missing binary fails the test instead of skipping
-  it. The ci.yml `semgrep rule fixtures` step runs `pytest -m semgrep tests`
+  it. The ci.yml `semgrep rule fixtures` step runs `make repo-test-semgrep`
+  (`pytest -m semgrep $(PYTEST_FAST_PATHS)`)
   with the pinned Semgrep, so it selects these tests by marker, not by a hand
   list of 5 files.
 - The named Semgrep step stays. The pull-request pytest step has no Semgrep
@@ -56,7 +57,9 @@ every PR. Its checks:
 2. The ci.yml PR pytest step runs `repo-test-fast` and lists no `tests/...`
    folders of its own.
 3. `VALIDATION_REPORT.json` records that same command.
-4. The Semgrep step runs `-m semgrep tests` under `L9_REQUIRE_SEMGREP=1`.
+4. The Semgrep step runs `make repo-test-semgrep` (`-m semgrep` over
+   `PYTEST_FAST_PATHS`, never a bare `tests` root, which Core's static
+   expense judge reads as a whole-suite run) under `L9_REQUIRE_SEMGREP=1`.
 5. No test outside the shared helper calls `shutil.which("semgrep")`. A test
    that did would escape `-m semgrep`.
 

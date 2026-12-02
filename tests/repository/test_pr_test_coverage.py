@@ -128,9 +128,23 @@ def test_validation_report_records_the_ci_pull_request_command() -> None:
 
 
 def test_semgrep_step_runs_every_semgrep_marked_test() -> None:
+    """The Semgrep step selects ``-m semgrep`` over the same bounded list.
+
+    A bare ``tests`` root would read as a whole-suite run to Core's static
+    expense judge, which does not evaluate markers; the shared list is both
+    bounded and, by the test above, complete.
+    """
     run = str(_ci_step("semgrep_rule_fixtures")["run"])
     assert "L9_REQUIRE_SEMGREP=1" in run
-    assert re.search(r"-m semgrep tests\s*$", run, re.M), run
+    assert "make --no-print-directory repo-test-semgrep" in run, run
+    match = re.search(
+        r"^repo-test-semgrep:.*\n\t(.+)$", REPO_MK.read_text(encoding="utf-8"), re.M
+    )
+    assert match, "repo-test-semgrep recipe not found in Repo.mk"
+    tokens = shlex.split(match.group(1))
+    assert tokens[tokens.index("-m", tokens.index("pytest")) + 1] == "semgrep"
+    assert "$(PYTEST_FAST_PATHS)" in tokens
+    assert not any(t.startswith("tests") for t in tokens), tokens
 
 
 def test_semgrep_executable_is_only_checked_through_the_shared_helper() -> None:

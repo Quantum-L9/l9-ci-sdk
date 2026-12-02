@@ -80,7 +80,7 @@ jobs:
         # tests/fixtures/semgrep/rules/python/ (`ruleid` lines must be flagged,
         # every other line must not). The pytest step has no semgrep binary, so
         # every `semgrep`-marked test skips there; this gate, with its
-        # `-m semgrep` run below, is what enforces them. The version is read from
+        # `make repo-test-semgrep` run below, is what enforces them. The version is read from
         # l9-self-ci.yml's L9_SEMGREP_VERSION so the SDK pins Semgrep once.
         run: |
           set -euo pipefail
@@ -108,13 +108,14 @@ jobs:
             --config l9_ci/rulesets/semgrep/packs/python-portable \
             tests/fixtures/semgrep/rules/packs/python-portable
           # Every test that runs the real Semgrep (marker `semgrep`,
-          # tests/semgrep_requirement.py), selected by marker rather than by a
-          # file list. The pytest step has no semgrep binary, so these tests
-          # skip there; L9_REQUIRE_SEMGREP=1 turns a missing binary into a
-          # failure here. PATH is appended, not prepended, so `python` stays
-          # the job interpreter with the SDK.
-          L9_REQUIRE_SEMGREP=1 PATH="$PATH:$RUNNER_TEMP/semgrep/bin" python -m pytest -q -p no:cacheprovider \
-            -m semgrep tests
+          # tests/semgrep_requirement.py): `make repo-test-semgrep` selects
+          # `-m semgrep` over Repo.mk PYTEST_FAST_PATHS, the same bounded list
+          # as the pytest step, not a hand list of files. The pytest step has
+          # no semgrep binary, so these tests skip there; L9_REQUIRE_SEMGREP=1
+          # turns a missing binary into a failure here. PATH is appended, not
+          # prepended, so the job interpreter with the SDK stays first.
+          L9_REQUIRE_SEMGREP=1 PATH="$PATH:$RUNNER_TEMP/semgrep/bin" \
+            make --no-print-directory repo-test-semgrep
       - name: critical gate evaluator 100% branch coverage
         id: gate_evaluator_cov
         continue-on-error: true
