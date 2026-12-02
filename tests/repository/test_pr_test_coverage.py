@@ -160,3 +160,72 @@ def test_semgrep_executable_is_only_checked_through_the_shared_helper() -> None:
         "check for Semgrep with tests.semgrep_requirement.requires_semgrep: "
         f"{offenders}"
     )
+
+
+# --- Audit of PR #154 (SDK-PR-COVERAGE): the guard's baseline must be every
+# test file, not what the configuration already selects. Both collections run
+# under the repository's pytest configuration, so a marker, keyword or
+# --deselect in `addopts` removes a file from the baseline and the selection
+# alike: the file then runs on no pull request (nor anywhere) while the guard
+# passes. Reproduced on a copy of this tree. Auditor-authored; the builder
+# fixes the guard, not this test.
+
+
+def _copy_of_this_tree(destination: Path) -> Path:
+    import shutil
+
+    shutil.copytree(
+        REPO_ROOT,
+        destination,
+        ignore=shutil.ignore_patterns(
+            ".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache"
+        ),
+    )
+    return destination
+
+
+def test_audit_a_file_hidden_by_addopts_fails_the_guard(tmp_path: Path) -> None:
+    hidden = {
+        "marker": ('-m "not auditprobe"', "pytestmark = pytest.mark.auditprobe\n"),
+        "keyword": ('-k "not auditprobe"', ""),
+        "deselect": ("--deselect tests/yaml/test_auditprobe.py::test_auditprobe", ""),
+    }
+    for label, (addopts, mark) in hidden.items():
+        tree = _copy_of_this_tree(tmp_path / label)
+        pyproject = tree / "pyproject.toml"
+        text = pyproject.read_text(encoding="utf-8")
+        assert "[tool.pytest.ini_options]\n" in text
+        pyproject.write_text(
+            text.replace(
+                "[tool.pytest.ini_options]\n",
+                f"[tool.pytest.ini_options]\naddopts = '{addopts}'\n",
+                1,
+            ).replace(
+                "markers = [\n", 'markers = [\n    "auditprobe: audit probe",\n', 1
+            ),
+            encoding="utf-8",
+        )
+        (tree / "tests" / "yaml" / "test_auditprobe.py").write_text(
+            f"import pytest\n\n{mark}\n\ndef test_auditprobe():\n    assert True\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-q",
+                "-p",
+                "no:cacheprovider",
+                "tests/repository/test_pr_test_coverage.py"
+                "::test_every_collected_test_file_is_selected_on_pull_requests",
+            ],
+            cwd=tree,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode != 0, (
+            f"{label}: tests/yaml/test_auditprobe.py runs on no pull request, "
+            "yet the guard passed:\n" + result.stdout[-2000:]
+        )
