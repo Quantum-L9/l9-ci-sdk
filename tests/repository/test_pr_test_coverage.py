@@ -80,7 +80,12 @@ def _collected_files(*args: str) -> set[str]:
 
 
 def test_every_collected_test_file_is_selected_on_pull_requests() -> None:
-    every = _collected_files()
+    # The baseline is every test file under testpaths, so it is collected with
+    # the configured addopts cleared: a marker, keyword or --deselect there
+    # would otherwise drop a file from the baseline and the selection alike,
+    # and the file would run on no pull request while this guard passed. The
+    # selection keeps addopts, because CI runs with them.
+    every = _collected_files("-o", "addopts=")
     assert every, "pytest collected nothing under testpaths"
     selected = _collected_files(
         *_make_variable("PYTEST_FAST_PATHS"), *_recipe_selection_args()
