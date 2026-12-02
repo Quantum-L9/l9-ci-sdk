@@ -234,3 +234,55 @@ def test_audit_a_file_hidden_by_addopts_fails_the_guard(tmp_path: Path) -> None:
             f"{label}: tests/yaml/test_auditprobe.py runs on no pull request, "
             "yet the guard passed:\n" + result.stdout[-2000:]
         )
+
+
+# --- Audit of PR #154, round 2: clearing addopts is not enough. A conftest's
+# `pytest_collection_modifyitems` that deselects a file, or its
+# `collect_ignore`, still removes the file from the baseline and the
+# selection alike, so it runs on no pull request while the guard passes.
+# Reproduced on a copy of this tree. The baseline must be the test files on
+# disk, not what collection keeps. Auditor-authored; the builder fixes the
+# guard, not this test.
+
+_HIDING_CONFTESTS = {
+    "deselect hook": (
+        "def pytest_collection_modifyitems(config, items):\n"
+        '    hidden = [i for i in items if i.path.name == "test_auditprobe.py"]\n'
+        "    if hidden:\n"
+        "        config.hook.pytest_deselected(items=hidden)\n"
+        "        items[:] = [i for i in items if i not in hidden]\n"
+    ),
+    "collect_ignore": 'collect_ignore = ["test_auditprobe.py"]\n',
+}
+
+
+def test_audit_a_file_hidden_by_a_conftest_fails_the_guard(tmp_path: Path) -> None:
+    for label, conftest in _HIDING_CONFTESTS.items():
+        tree = _copy_of_this_tree(tmp_path / label.replace(" ", "-"))
+        folder = tree / "tests" / "yaml"
+        existing = folder / "conftest.py"
+        before = existing.read_text(encoding="utf-8") if existing.exists() else ""
+        existing.write_text(before + "\n\n" + conftest, encoding="utf-8")
+        (folder / "test_auditprobe.py").write_text(
+            "def test_auditprobe():\n    assert True\n", encoding="utf-8"
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-q",
+                "-p",
+                "no:cacheprovider",
+                "tests/repository/test_pr_test_coverage.py"
+                "::test_every_collected_test_file_is_selected_on_pull_requests",
+            ],
+            cwd=tree,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode != 0, (
+            f"{label}: tests/yaml/test_auditprobe.py runs on no pull request, "
+            "yet the guard passed:\n" + result.stdout[-2000:]
+        )
