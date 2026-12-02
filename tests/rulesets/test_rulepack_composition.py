@@ -23,15 +23,12 @@ from l9_ci.rulesets.semgrep import (
     rulepack_definitions,
     ruleset_dir,
 )
+from tests.semgrep_requirement import SEMGREP as _SEMGREP
+from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = REPO_ROOT / "l9_ci" / "rulesets" / "semgrep"
 PACK_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "semgrep" / "rules" / "packs"
-
-_SEMGREP = shutil.which("semgrep")
-_needs_semgrep = pytest.mark.skipif(
-    _SEMGREP is None, reason="semgrep executable not available on PATH"
-)
 
 
 def _compose(**selection: Any) -> RulepackComposition:

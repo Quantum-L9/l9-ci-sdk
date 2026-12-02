@@ -54,21 +54,20 @@ jobs:
         id: mypy
         continue-on-error: true
         run: python -m mypy l9_ci
-      - name: pytest + branch coverage (bounded PR selection)
+      - name: pytest + branch coverage (pull-request selection)
         id: pytest_cov
         if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         continue-on-error: true
-        # Every test folder except tests/commands and tests/rulesets (Repo.mk
-        # PYTEST_FAST_PATHS); their Semgrep witnesses run by name below. The
-        # bounded selection covers 77% of l9_ci, so it carries its own floor;
-        # the pyproject fail_under=80 binds the whole suite (nightly, dispatch).
+        # Repo.mk PYTEST_FAST_PATHS is the only list: this step runs the same
+        # `make repo-test-fast` leaf as Core's test-fast phase, so the two
+        # cannot drift (docs/ci/SDK-PR-COVERAGE.md). It selects every test
+        # folder; tests marked `semgrep` skip here (no Semgrep binary) and run
+        # in the semgrep rule fixtures step below. The pyproject fail_under=80
+        # binds the whole suite (nightly, dispatch); this selection measured
+        # 84% (docs/ci/SDK-PR-COVERAGE.md), so it carries the higher floor 83.
         run: >-
-          python -m pytest --cov=l9_ci --cov-branch --cov-fail-under=77
-          tests/architecture tests/baseline tests/biome tests/capabilities
-          tests/cli tests/compatibility tests/contracts tests/execution
-          tests/gates tests/governance tests/identity tests/integration
-          tests/invariants tests/pipeline tests/policy tests/providers
-          tests/repository tests/signal tests/yaml
+          make --no-print-directory repo-test-fast
+          PYTEST_ARGS="--cov=l9_ci --cov-branch --cov-fail-under=83"
       - name: pytest + branch coverage (whole suite, nightly and dispatch)
         id: pytest_cov_full
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -79,9 +78,9 @@ jobs:
         continue-on-error: true
         # Runs every packaged L9 Python rule against its annotated fixture in
         # tests/fixtures/semgrep/rules/python/ (`ruleid` lines must be flagged,
-        # every other line must not). The pytest job has no semgrep binary, so
-        # tests/rulesets/test_semgrep_rule_fixtures.py skips there; this gate is
-        # what enforces the fixtures. The version is read from
+        # every other line must not). The pytest step has no semgrep binary, so
+        # every `semgrep`-marked test skips there; this gate, with its
+        # `-m semgrep` run below, is what enforces them. The version is read from
         # l9-self-ci.yml's L9_SEMGREP_VERSION so the SDK pins Semgrep once.
         run: |
           set -euo pipefail
@@ -108,16 +107,14 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/semgrep" --test --metrics=off \
             --config l9_ci/rulesets/semgrep/packs/python-portable \
             tests/fixtures/semgrep/rules/packs/python-portable
-          # Required central runs: --disable-nosem and the declared scan scope,
-          # against the real Semgrep (lane L1f). The pytest step has no semgrep
-          # binary, so these witnesses skip there; PATH is appended, not
-          # prepended, so `python` stays the job interpreter with the SDK.
+          # Every test that runs the real Semgrep (marker `semgrep`,
+          # tests/semgrep_requirement.py), selected by marker rather than by a
+          # file list. The pytest step has no semgrep binary, so these tests
+          # skip there; L9_REQUIRE_SEMGREP=1 turns a missing binary into a
+          # failure here. PATH is appended, not prepended, so `python` stays
+          # the job interpreter with the SDK.
           L9_REQUIRE_SEMGREP=1 PATH="$PATH:$RUNNER_TEMP/semgrep/bin" python -m pytest -q -p no:cacheprovider \
-            tests/commands/test_semgrep_required_scope_e2e.py \
-            tests/commands/test_semgrep_consumer_run_e2e.py \
-            tests/rulesets/test_semgrep_rule_overlaps.py \
-            tests/rulesets/test_semgrep_rule_precision.py \
-            tests/commands/test_semgrep_baseline_e2e.py
+            -m semgrep tests
       - name: critical gate evaluator 100% branch coverage
         id: gate_evaluator_cov
         continue-on-error: true

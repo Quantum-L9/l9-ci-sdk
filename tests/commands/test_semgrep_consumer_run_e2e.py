@@ -13,21 +13,15 @@
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import subprocess
 import sys
 from importlib.resources import files
 from pathlib import Path
 
-import pytest
 import yaml
 from jsonschema import Draft202012Validator
+from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
-_needs_semgrep = pytest.mark.skipif(
-    shutil.which("semgrep") is None and os.environ.get("L9_REQUIRE_SEMGREP") != "1",
-    reason="semgrep executable not available on PATH",
-)
 
 OWNER = "Quantum-L9/Cursor-Governance"
 CANONICAL = "CONSUMER-CURSOR-GOVERNANCE-NO-FORBIDDEN-CALL"

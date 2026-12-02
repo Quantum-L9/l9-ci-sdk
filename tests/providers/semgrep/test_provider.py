@@ -1,5 +1,4 @@
 import json
-import shutil
 from pathlib import Path
 import pytest
 from l9_ci.contracts import (
@@ -16,6 +15,7 @@ from l9_ci.providers import (
 )
 from l9_ci.providers.semgrep import SemgrepProvider
 from l9_ci.rulesets.semgrep import ruleset_dir
+from tests.semgrep_requirement import requires_semgrep
 
 FIXTURE = Path("tests/fixtures/semgrep/results.json")
 FIXTURE_ROOT = Path("tests/fixtures/semgrep")
@@ -254,14 +254,12 @@ def test_build_execution_plan_uses_relative_scan_target() -> None:
     assert plan[-1] == "."
 
 
+@requires_semgrep
 def test_execute_reports_relative_paths_for_real_semgrep_run(tmp_path: Path) -> None:
     """Regression test for the exact CI failure this fix addresses: a real
     semgrep invocation through execute()/build_execution_plan() must report
     finding paths relative to the scanned repository, not absolute paths.
     """
-    if shutil.which("semgrep") is None:
-        pytest.skip("semgrep executable not available on PATH")
-
     target_repo = tmp_path / "repo"
     target_repo.mkdir()
     (target_repo / "bad.py").write_text(

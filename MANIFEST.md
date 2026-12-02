@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 449
+Files: 452
 
 ## Contents
 
@@ -128,6 +128,7 @@ Files: 449
 - `docs/architecture/validation-contract.md`
 - `docs/architecture/version-negotiation.md`
 - `docs/architecture/yaml-governance.md`
+- `docs/ci/SDK-PR-COVERAGE.md`
 - `docs/compatibility/README.md`
 - `docs/examples/core-semgrep-integration.sh`
 - `docs/examples/core-semgrep-workflow-fragment.yml`
@@ -436,6 +437,7 @@ Files: 449
 - `tests/repository/test_enumerator.py`
 - `tests/repository/test_git_env_isolation.py`
 - `tests/repository/test_manifest.py`
+- `tests/repository/test_pr_test_coverage.py`
 - `tests/repository/test_snapshot.py`
 - `tests/rulesets/test_harvest_ledger.py`
 - `tests/rulesets/test_packaged_rule_metadata_shape.py`
@@ -449,6 +451,7 @@ Files: 449
 - `tests/rulesets/test_semgrep_ruleset_parity.py`
 - `tests/rulesets/test_semgrep_scan_scope.py`
 - `tests/rulesets/test_semgrep_target_suffixes.py`
+- `tests/semgrep_requirement.py`
 - `tests/signal/test_render_snippet.py`
 - `tests/yaml/__init__.py`
 - `tests/yaml/test_yaml_governance.py`

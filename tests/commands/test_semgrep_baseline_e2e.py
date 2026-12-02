@@ -20,8 +20,6 @@ without a ``semgrep`` executable; the ``semgrep rule fixtures`` step of
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import subprocess
 import sys
 from dataclasses import replace
@@ -32,11 +30,8 @@ import pytest
 from l9_ci.artifacts import load_and_validate_bundle
 from l9_ci.contracts import CoverageStatus
 from l9_ci.gates import GateStatus, evaluate_gate
+from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
-_needs_semgrep = pytest.mark.skipif(
-    shutil.which("semgrep") is None and os.environ.get("L9_REQUIRE_SEMGREP") != "1",
-    reason="semgrep executable not available on PATH",
-)
 
 POLICY = Path("tests/fixtures/semgrep/core-semgrep-policy-v4.json").resolve()
 _RULE = "L9-PYTHON-EXEC-EVAL-USE"
