@@ -25,7 +25,6 @@ request with the self-CI pinned Semgrep.
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -34,14 +33,12 @@ import pytest
 from l9_ci.capabilities.inventory import _LANGUAGE_SUFFIXES
 from l9_ci.commands.providers import default_analysis_targets
 from l9_ci.rulesets.semgrep import ruleset_dir
+from tests.semgrep_requirement import SEMGREP as _SEMGREP
+from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TS_FIXTURES = REPO_ROOT / "tests" / "fixtures" / "semgrep" / "rules" / "typescript"
 
-_SEMGREP = shutil.which("semgrep")
-_needs_semgrep = pytest.mark.skipif(
-    _SEMGREP is None, reason="semgrep executable not available on PATH"
-)
 
 # One statement every packaged rulepack flags, so a scanned file is visible
 # whichever rules apply to it.

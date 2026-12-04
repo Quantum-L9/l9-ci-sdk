@@ -18,9 +18,12 @@
 #
 # Core runs setup -> validate -> check -> test-fast on pull requests, merge
 # groups and pushes, and setup -> validate -> check -> test elsewhere (make-v2).
-# tests/commands (~115 s) and tests/rulesets (~40 s) are ~92% of the suite's
-# time; they run whole in `make test`, nightly in ci.yml, and their Semgrep
-# witnesses run by name in ci.yml's semgrep rule fixtures step on every PR.
+# test-fast selects every test folder (docs/ci/SDK-PR-COVERAGE.md). Tests that
+# run the real Semgrep binary carry the `semgrep` marker
+# (tests/semgrep_requirement.py): they skip in test-fast, which has no Semgrep
+# binary, and ci.yml's semgrep rule fixtures step runs them all through
+# `make repo-test-semgrep` (`-m semgrep` over the same list) on every PR. tests/repository/test_pr_test_coverage.py fails on
+# any collected test file this list does not select.
 # The pre-V2 meanings of the facade names this file used to define:
 #
 #   make check-full   the old `make check` (hooks + clean tree + mypy + pytest);
@@ -51,16 +54,17 @@ else
   PRE_COMMIT_BIN = $(if $(wildcard $(VENV)/bin/pre-commit),$(VENV)/bin/pre-commit,pre-commit)
 endif
 PYTEST_ARGS ?=
-# The bounded pull-request selection: every test folder except tests/commands
-# and tests/rulesets. Literal paths, so Core's PR test-expense judge can read it.
-PYTEST_FAST_PATHS := tests/architecture tests/baseline tests/biome tests/capabilities tests/cli tests/compatibility tests/contracts tests/execution tests/gates tests/governance tests/identity tests/integration tests/invariants tests/pipeline tests/policy tests/providers tests/repository tests/signal tests/yaml
+# The pull-request selection: every test folder. ci.yml runs it through
+# `make repo-test-fast`, so this is the only list. Literal paths, so Core's PR
+# test-expense judge can read it.
+PYTEST_FAST_PATHS := tests/architecture tests/baseline tests/biome tests/capabilities tests/cli tests/commands tests/compatibility tests/contracts tests/execution tests/gates tests/governance tests/identity tests/integration tests/invariants tests/pipeline tests/policy tests/providers tests/repository tests/rulesets tests/signal tests/yaml
 PUSH_ARGS   ?=
 
 export PYTHONPATH := $(CURDIR)$(if $(PYTHONPATH),:$(PYTHONPATH),)
 
 PC_RUN = $(PRE_COMMIT_BIN) run --all-files
 
-.PHONY: repo-setup repo-validate repo-check repo-test-fast repo-test \
+.PHONY: repo-setup repo-validate repo-check repo-test-fast repo-test repo-test-semgrep \
 	deps install-hooks doctor bootstrap ensure-toolchain \
 	fmt hooks ensure-clean typecheck yaml-test compile manifest-check \
 	check-full ci push \
@@ -80,8 +84,11 @@ repo-check: ## Non-mutating static gate: ruff check, ruff format --check, mypy l
 	$(PYTHON) -m ruff format --check .
 	$(PYTHON) -m mypy l9_ci
 
-repo-test-fast: ## Bounded PR selection (PYTHONPATH=.): every folder but commands/ and rulesets/
+repo-test-fast: ## PR selection (PYTHONPATH=.): every test folder; Semgrep-marked tests skip without semgrep
 	$(PYTHON) -m pytest -q $(PYTEST_FAST_PATHS) $(PYTEST_ARGS)
+
+repo-test-semgrep: ## Every `semgrep`-marked test in the PR selection (ci.yml semgrep step; needs semgrep)
+	$(PYTHON) -m pytest -q -p no:cacheprovider -m semgrep $(PYTEST_FAST_PATHS) $(PYTEST_ARGS)
 
 repo-test: ## pytest, the whole suite (PYTHONPATH=.)
 	$(PYTHON) -m pytest -q $(PYTEST_ARGS)
