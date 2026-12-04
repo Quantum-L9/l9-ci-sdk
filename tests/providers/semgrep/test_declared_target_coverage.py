@@ -248,3 +248,30 @@ def test_semgrep_drops_an_unrecognised_suffix_and_coverage_says_so(
     assert result.coverage.files_considered == 2
     assert result.coverage.files_analyzed == 1
     assert any("routing.pyfixture" in item for item in result.coverage.limitations)
+
+
+# Audit #160 (SDK-R1-COVERAGE, auditor-2). A required central run declares
+# every tracked file in scope (l9_ci/rulesets/semgrep/scope.py), and a
+# language run legitimately does not scan files no rule of that language can
+# analyse: Semgrep 1.186.0 leaves README.md, LICENSE and data.json out of
+# paths.scanned with no error and no paths.skipped entry, exactly as it does the
+# .pyfixture. Reconciling every declared target against paths.scanned
+# therefore turns COMPLETE coverage into PARTIAL, and a required provider's
+# gate INCOMPLETE, on any repository that tracks a file the run's language does
+# not cover. Measured on this repository at 6156ce9c with Semgrep 1.186.0
+# (`l9-ci semgrep run --language python --required --no-registry-config
+# --derive-snapshot`): main 231 of 231 complete; c712b15e 231 of 482 partial,
+# "251 of 482 declared target(s) were not scanned" (.md, .yml, CODEOWNERS...).
+NOT_APPLICABLE = ("README.md", "LICENSE", "config/settings.json")
+
+
+def test_audit_out_of_language_targets_keep_coverage_complete() -> None:
+    result = _normalize((*SCANNED, *NOT_APPLICABLE))
+
+    assert result.coverage.status is CoverageStatus.COMPLETE, (
+        result.coverage.limitations
+    )
+    assert not [
+        item for item in result.coverage.limitations if "declared target" in item
+    ]
+    assert _gate_status(result) is not GateStatus.INCOMPLETE
