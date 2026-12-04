@@ -53,8 +53,9 @@ the smallest missing piece is one public function.
 
 1. **One new public package, `l9_ci.evaluation`**, exporting exactly:
    `SOURCE_EVALUATION_PROTOCOL` (`"l9.source-evaluation"`),
-   `SOURCE_EVALUATION_SCHEMA_VERSION` (`"1.0.0"`), `SourceEvaluation`,
-   `SourceEvaluationError` and `evaluate_source`. `.l9/public-api.yaml` gains
+   `SOURCE_EVALUATION_SCHEMA_VERSION` (`"1.0.0"`), `PackRuleset`,
+   `SourceEvaluation`, `SourceEvaluationError` and `evaluate_source`.
+   `.l9/public-api.yaml` gains
    this package entry, and the architecture tests keep the exports exact.
 
 2. **Signature:**
@@ -65,6 +66,7 @@ the smallest missing piece is one public function.
        content: str,
        ruleset: str,
        *,
+       pack: PackRuleset | None = None,
        timeout_seconds: int = 30,
        output_size_limit_bytes: int = 10_000_000,
    ) -> SourceEvaluation: ...
@@ -85,11 +87,67 @@ the smallest missing piece is one public function.
      An arbitrary `--config`, a
      consumer-local rule file or a registry name is not accepted. That keeps
      the editor on the reviewed, versioned rules (ADR 0009) and stops a caller
-     from weakening them.
+     from weakening them. Pack rules never enter `ruleset`; they come only
+     through `pack` (decision 2a).
+   - `pack` carries the Semgrep rules of the workspace's active defense pack,
+     or `None` for none (decision 2a).
    - An invalid argument (bad path, unknown profile, unsupported language, or
      non-positive bounds) raises `SourceEvaluationError`, and the message
      names its subject (ADR 0025). A scanner-side failure does not raise. It
      is returned as an incomplete evaluation (decision 4).
+
+2a. **Defense-pack rules: a separate, add-only, digest-bound execution
+   (the ADR 0021 model).** The LSP's `AnalysisSession.evaluate_document`
+   takes `pack: PackContext` (`pack_id`, `pack_version`, `corpus_snapshot`,
+   `compiler_version`, `taxonomy_version`, `sdk_contract_version`): the
+   workspace's active defense pack. `PackContext` names the pack but carries
+   no rules, so the adapter passes the rules itself.
+   - `l9_ci.evaluation` also exports `PackRuleset`, a frozen record:
+     - `pack_id` and `pack_version`, copied from `PackContext`;
+     - `provenance`: `corpus_snapshot`, `compiler_version` and
+       `taxonomy_version`, copied from `PackContext`. The SDK records them on
+       every pack finding and never interprets them;
+     - `rule_files`: repository-relative name → Semgrep rule YAML bytes;
+     - `sha256`: one digest per file.
+   - The LSP adapter builds `PackRuleset` from the pack it has already
+     installed and verified against the pack's own `checksums`. The SDK never
+     fetches, installs or trusts a pack by name.
+   - `PackContext.sdk_contract_version` must name
+     `SOURCE_EVALUATION_PROTOCOL` at a supported major. Otherwise the adapter
+     does not call `evaluate_source`: it fails closed as unavailable, like
+     today's `UnavailableAnalysisSession`.
+   - Before anything runs, the SDK validates the pack with the checks ADR 0021
+     decision 2 applies to consumer rules, and refuses the pack with
+     `SourceEvaluationError` on any violation:
+     - every digest matches;
+     - every rule ID is namespaced to the pack and is never a packaged ID;
+     - every rule carries `metadata.l9.canonical_rule_id` in the pack's
+       namespace;
+     - no rule uses Semgrep-wide options, a registry name or a remote include.
+   - The pack runs as a second execution over the same private tree and
+     target, after the profile execution and separate from it. A Semgrep rule
+     cannot suppress another rule's finding, so a pack can only add findings.
+     It can never narrow, override or replace the profile's packaged
+     baseline, and `ruleset` still governs that baseline.
+   - Pack findings and evidence carry `pack_id`, `pack_version`, the rule
+     file's digest and the provenance, so a pack finding is never mistaken
+     for a packaged one. `complete` is `True` only when both executions are
+     complete. A failed pack execution keeps the profile's findings, sets
+     `complete=False`, and adds a limitation that names the pack.
+   - **Rule kinds.** This evaluator runs Semgrep rules only. The LSP's
+     defense-pack contract (`defense-pack-consumer.schema.json` at the pin)
+     today declares rule kinds `ast_grep`, `sdk_architecture_contract` and
+     `generated_invariant`, and none of them is Semgrep. Until the pack's
+     owners (Intelligence for emission, the LSP for the consumer contract) add
+     a Semgrep rule kind, no current pack rule can run through
+     `evaluate_source`.
+   - **Consequence for D22, INT-EMIT and LSP-EMIT, stated not hidden.** An
+     INT-EMIT candidate is executable, and may be packed, only if it is a
+     Semgrep rule that passes the validation above and runs in the pack
+     execution. A candidate of any other kind is emitted `not_executable` and
+     never packed (D22). The SDK does not grow a second engine to run
+     `ast_grep` or the other kinds (see the alternatives below). LSP-EMIT
+     still gets packaged-profile findings without any pack.
 
 3. **Execution reuses the existing provider and sequence, not a copy.** The
    function makes a private temporary tree under the system temporary
@@ -168,6 +226,19 @@ the smallest missing piece is one public function.
 
 ## Alternatives considered and rejected
 
+- **Packaged profiles only, with pack rules scoped out.** This would leave
+  `PackContext` unmapped. Every INT-EMIT candidate would then be
+  `not_executable` under D22, and the LSP could never run its pack. Rejected
+  in favour of decision 2a, which reuses the accepted ADR 0021 add-only model.
+- **Pack rules merged into `ruleset` or the profile.** Rejected: a pack could
+  then narrow or override the packaged baseline, and pack findings would lose
+  their provenance.
+- **The SDK executes `ast_grep`, `sdk_architecture_contract` or
+  `generated_invariant` rules.** Rejected: that adds a second engine beside
+  the one provider. A new kind of rule goes through the provider SPI's own
+  compatibility decision (ADR 0005, ADR 0020 decision 6), not through this
+  ADR.
+
 - **The SDK implements the LSP's whole `AnalysisSession` (async, stateful,
   overlays).** This would make the SDK own editor session state, an event loop
   and LSP versioning. That is a second product inside a batch library. It is
@@ -229,7 +300,14 @@ another agent repeats it (campaign D23).
 - **Known-good (boundary):** an adapter that uses only public imports
   satisfies `isinstance(adapter, AnalysisSession)` and returns an
   `SDKAnalysisResult` whose projected findings validate against
-  `sdk-finding-consumer.schema.json`.
+  `sdk-finding-consumer.schema.json`. Its `evaluate_document` maps
+  `PackContext` and the installed pack's Semgrep rule files onto
+  `PackRuleset`, and a pack rule's known-bad edit is reported with that pack's
+  `pack_id` and `pack_version`.
+- **Pack add-only:** a pack that redefines a packaged rule ID, or uses a
+  Semgrep-wide option, a registry name or a remote include, is refused before
+  anything runs. A digest mismatch is refused the same way. A failing pack
+  execution leaves the profile's findings in place with `complete=False`.
 - **Known-bad (boundary):** in review, a design that needs an LSP import from
   outside `l9_ci`'s public packages, or a second scanner, is rejected.
 - `evaluate_source` never writes outside its private temporary tree, and the
