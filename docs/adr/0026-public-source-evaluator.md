@@ -112,7 +112,8 @@ the smallest missing piece is one public function.
    | `content_sha256` | SHA-256 of the UTF-8 `content`; the caller binds the result to its document version with it |
    | `snapshot_id` | content-derived: `sha256:` of `path`, NUL, `content`. It is never a git revision |
    | `ruleset`, `provider_version` | the profile used and the detected Semgrep version |
-   | `findings` | `tuple[Finding, ...]`: unchanged `l9.finding-bundle/v1` records, with locations relative to `path` |
+   | `evidence` | `tuple[EvidenceRecord, ...]`: the provider's canonical evidence records (`ProviderNormalizationResult.evidence`), unchanged, kept separate from findings as the finding-bundle protocol requires |
+   | `findings` | `tuple[Finding, ...]`: unchanged `l9.finding-bundle/v1` records, with locations relative to `path`. Construction refuses a result in which any finding's `evidence_ids` does not resolve to a record in `evidence`, so no reference dangles |
    | `coverage` | the provider's `Coverage` record |
    | `failures` | `tuple[ProviderFailure, ...]` |
    | `limitations` | `tuple[str, ...]`; each names its subject |
@@ -139,7 +140,9 @@ the smallest missing piece is one public function.
    public `l9_ci.contracts` types. Its `evaluate_document` returns
    `SDKAnalysisResult(findings=<projected>, limitations=evaluation.limitations,
    complete=evaluation.complete, dependencies=())`. The LSP diagnostics builder
-   checks each finding against `l9.sdk-finding/v1`. That contract differs from
+   checks each finding against `l9.sdk-finding/v1`. The projection builds that
+   contract's embedded `evidence` entries from the `EvidenceRecord`s the
+   finding references in `evaluation.evidence`. That contract differs from
    `l9.finding-bundle/v1` in more than field names:
    - lines are 0-based, not 1-based;
    - it has `document_identity` and `uri`;
@@ -214,7 +217,8 @@ another agent repeats it (campaign D23).
 
 - **B01:** `evaluate_source` runs on an exact in-memory edit, a known-bad
   snippet for a packaged L9 rule. It reports that rule's canonical ID at the
-  edited line, with `complete=True`. A known-good edit gives no findings and
+  edited line, with `complete=True`, and every `evidence_ids` entry of that
+  finding resolves in `evaluation.evidence`. A known-good edit gives no findings and
   `complete=True`. The test uses a real Semgrep and no mock of the result. No
   private API is imported and no scanner code is copied. Missing Semgrep gives
   `complete=False` with a `not_installed` failure.
