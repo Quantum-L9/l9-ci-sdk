@@ -15,10 +15,13 @@ organization-wide guard, and this file is deleted then
 
 from __future__ import annotations
 
+import fnmatch
+import os
 import re
 import shlex
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import yaml
@@ -79,14 +82,43 @@ def _collected_files(*args: str) -> set[str]:
     }
 
 
+def _test_files_on_disk() -> set[str]:
+    """Every test module under ``testpaths``, read from disk, not collected.
+
+    Collection cannot be the baseline: ``addopts`` (a marker, keyword or
+    ``--deselect``) and a conftest (``collect_ignore``, ``pytest_ignore_collect``
+    or a ``pytest_collection_modifyitems`` deselect) remove a file from every
+    collection alike, so it would run on no pull request while this guard
+    passed. The files are matched by the configured ``python_files`` patterns
+    and the walk skips the configured ``norecursedirs``, the two settings
+    pytest itself uses to find test modules.
+    """
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text("utf-8"))
+    options = pyproject["tool"]["pytest"]["ini_options"]
+    patterns = options.get("python_files", ["test_*.py", "*_test.py"])
+    skipped = options.get("norecursedirs", [])
+    files: set[str] = set()
+    for testpath in options.get("testpaths", ["."]):
+        for directory, subdirectories, names in os.walk(REPO_ROOT / testpath):
+            subdirectories[:] = sorted(
+                name
+                for name in subdirectories
+                if not any(fnmatch.fnmatch(name, glob) for glob in skipped)
+            )
+            for name in names:
+                if any(fnmatch.fnmatch(name, glob) for glob in patterns):
+                    path = Path(directory, name).relative_to(REPO_ROOT)
+                    files.add(path.as_posix())
+    return files
+
+
 def test_every_collected_test_file_is_selected_on_pull_requests() -> None:
-    # The baseline is every test file under testpaths, so it is collected with
-    # the configured addopts cleared: a marker, keyword or --deselect there
-    # would otherwise drop a file from the baseline and the selection alike,
-    # and the file would run on no pull request while this guard passed. The
-    # selection keeps addopts, because CI runs with them.
-    every = _collected_files("-o", "addopts=")
-    assert every, "pytest collected nothing under testpaths"
+    # The baseline is every test module on disk (_test_files_on_disk), and the
+    # selection is what CI's own command collects, with its addopts and
+    # conftests, because CI runs with them. A file the selection does not
+    # collect, for any reason, runs on no pull request and fails here.
+    every = _test_files_on_disk()
+    assert every, "no test module found under testpaths"
     selected = _collected_files(
         *_make_variable("PYTEST_FAST_PATHS"), *_recipe_selection_args()
     )
