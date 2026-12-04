@@ -48,12 +48,19 @@ decorator and run in the Semgrep step.
 `tests/repository/test_pr_test_coverage.py` sits in a fast path, so it runs on
 every PR. Its checks:
 
-1. It runs `pytest --collect-only` twice: once on the whole suite, and once on
-   `PYTEST_FAST_PATHS` plus any selection arguments the `repo-test-fast` recipe
-   carries. pytest itself therefore applies both the paths and any `-m`/`-k`
-   expression. The test fails on any collected file outside the selection.
-   Exceptions go in `UNSELECTED_ON_PR`, with a named reason. The list is
-   empty.
+1. Its baseline is every test module on disk under `testpaths`, matched by the
+   configured `python_files` patterns, with the configured `norecursedirs`
+   skipped. It is not what pytest collects: `addopts` (a marker, keyword or
+   `--deselect`) and a conftest (`collect_ignore`, or a
+   `pytest_collection_modifyitems` deselect) would remove a file from every
+   collection alike, so the file would run on no pull request while the guard
+   passed. The two audits of #154 hold one witness for each of these cases.
+   The selection is `pytest --collect-only` on `PYTEST_FAST_PATHS` plus any
+   selection arguments the `repo-test-fast` recipe carries, under the real
+   configuration. pytest itself therefore applies the paths, any `-m`/`-k`
+   expression, `addopts` and conftests. The test fails on any test module on
+   disk that the selection does not collect. Exceptions go in
+   `UNSELECTED_ON_PR`, with a named reason. The list is empty.
 2. The ci.yml PR pytest step runs `repo-test-fast` and lists no `tests/...`
    folders of its own.
 3. `VALIDATION_REPORT.json` records that same command.

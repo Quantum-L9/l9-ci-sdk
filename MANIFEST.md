@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 453
+Files: 454
 
 ## Contents
 
@@ -298,6 +298,7 @@ Files: 453
 - `scripts/generate_validation_report.py`
 - `scripts/harvest_donor_evidence.py`
 - `tests/__init__.py`
+- `tests/architecture/test_adr_0026_lsp_protocol_audit.py`
 - `tests/architecture/test_core_toolchain_lock_alignment.py`
 - `tests/architecture/test_dependency_boundaries.py`
 - `tests/architecture/test_l9_wiring.py`
