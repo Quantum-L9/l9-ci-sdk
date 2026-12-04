@@ -1,0 +1,232 @@
+# ADR 0026: A public, stateless source evaluator over the existing Semgrep provider
+
+## Status
+Proposed. Accepting, amending or rejecting it is the SDK owner's decision. The
+order that drafted it has no authority to accept it. Nothing in this ADR is
+implemented. The implementation is a separate follow-on order that starts only
+after the ADR is accepted.
+
+**Decision owner:** `Quantum-L9/l9-ci-sdk` owns the public evaluator, its
+result protocol and its compatibility. `Quantum-L9/l9-ci-debt-lsp` owns its
+`AnalysisSession` protocol (`src/l9_debt_lsp/analysis/sdk_protocol.py`), the
+document overlay state, cancellation, and its consumer contract
+`l9.sdk-finding/v1` (`schemas/lsp/sdk-finding-consumer.schema.json`).
+**Related:** ADR 0004 (versioned artifact protocol), ADR 0005 (provider SPI),
+ADR 0009 (packaged Semgrep rules), ADR 0020 (Proposed; lossless provider
+evidence), ADR 0025 (subjects, no stored source), `.l9/public-api.yaml`.
+
+## Context
+
+The editor language server (`l9-ci-debt-lsp`, read at `2f912a7d`) has no real
+analysis binding. Its `UnavailableAnalysisSession` adapter fails closed: every
+evaluation returns `complete=False` with the limitation "SDK AnalysisSession
+adapter is unavailable". Its runtime capabilities record direct SDK finding
+consumption as `inactive`, because no producer exists.
+
+Today the SDK can analyse code only as a repository-root batch run. The
+`l9-ci semgrep run` command and the private
+`l9_ci.pipeline.semgrep.run_semgrep_pipeline` read files from disk under a
+repository root and write a finding bundle. That leaves three ways for an
+editor to get findings for unsaved text, and each is wrong:
+
+1. import private modules (`l9_ci.pipeline.*`,
+   `l9_ci.providers.semgrep.provider` internals), which `.l9/public-api.yaml`
+   forbids by declaring the exact public surface;
+2. copy the Semgrep invocation and normalisation into the LSP, which makes a
+   second scanner adapter with its own identity, severity and failure
+   semantics;
+3. write the edit into the user's working tree, which mutates their
+   checkout.
+
+The public surface already exposes the provider pieces: `SemgrepProvider`,
+`ProviderExecutionRequest` (whose `targets` field already validates
+repository-relative file paths), `ProviderNormalizationContext`, and the
+`l9.finding-bundle/v1` records `Finding`, `Coverage` and `ProviderFailure`.
+It does not expose the fail-closed sequence that joins them (detect, version,
+configure, execute, import, validate shape, normalise:
+`l9_ci.pipeline.runner.execute_and_normalize`). A consumer that put that
+sequence together from the public parts would re-implement the failure
+classification ADR 0025 pins. So the public parts alone are not enough, and
+the smallest missing piece is one public function.
+
+## Decision
+
+1. **One new public package, `l9_ci.evaluation`**, exporting exactly:
+   `SOURCE_EVALUATION_PROTOCOL` (`"l9.source-evaluation"`),
+   `SOURCE_EVALUATION_SCHEMA_VERSION` (`"1.0.0"`), `SourceEvaluation`,
+   `SourceEvaluationError` and `evaluate_source`. `.l9/public-api.yaml` gains
+   this package entry, and the architecture tests keep the exports exact.
+
+2. **Signature:**
+
+   ```python
+   def evaluate_source(
+       path: str,
+       content: str,
+       ruleset: str,
+       *,
+       timeout_seconds: int = 30,
+       output_size_limit_bytes: int = 10_000_000,
+   ) -> SourceEvaluation: ...
+   ```
+
+   - `path` is a repository-relative POSIX file path. It is validated by the
+     same rules as `ProviderExecutionRequest.targets`: no absolute path, no
+     leading `-`, no `..`, no NUL. It decides the language and the location
+     findings report. The function never reads it from disk.
+   - `content` is the exact document text to evaluate, for example one
+     unsaved editor version.
+   - `ruleset` names a packaged Semgrep profile from
+     `l9_ci/rulesets/semgrep/profiles.yaml` (today `l9-standard` or
+     `l9-baseline`). The language is derived from the `path` suffix and must
+     be one of the `SUPPORTED_LANGUAGES` that `l9-ci semgrep run --language`
+     accepts. The profile is composed into `--config` arguments exactly as
+     `l9_ci.commands.semgrep` composes them for that language and profile.
+     An arbitrary `--config`, a
+     consumer-local rule file or a registry name is not accepted. That keeps
+     the editor on the reviewed, versioned rules (ADR 0009) and stops a caller
+     from weakening them.
+   - An invalid argument (bad path, unknown profile, unsupported language, or
+     non-positive bounds) raises `SourceEvaluationError`, and the message
+     names its subject (ADR 0025). A scanner-side failure does not raise. It
+     is returned as an incomplete evaluation (decision 4).
+
+3. **Execution reuses the existing provider and sequence, not a copy.** The
+   function makes a private temporary tree under the system temporary
+   directory, with mode `0700`. It writes `content` there at `path` and
+   nothing else. It runs `SemgrepProvider` through the same
+   `execute_and_normalize` sequence the batch pipeline uses, with
+   `targets=(path,)`, the selected profile's configuration arguments, and the
+   given timeout and output bounds. It deletes the tree in a `finally` block.
+   The user's checkout is never read or written. There is no second scanner,
+   no change to the provider SPI, and no network flag (the SPI removed one as
+   inert, DWA-008).
+
+4. **Result: `SourceEvaluation`, a frozen record built from
+   `l9.finding-bundle/v1` parts:**
+
+   | Field | Meaning |
+   |---|---|
+   | `protocol`, `schema_version` | `l9.source-evaluation`, `1.0.0` |
+   | `path` | the normalised `path` argument |
+   | `content_sha256` | SHA-256 of the UTF-8 `content`; the caller binds the result to its document version with it |
+   | `snapshot_id` | content-derived: `sha256:` of `path`, NUL, `content`. It is never a git revision |
+   | `ruleset`, `provider_version` | the profile used and the detected Semgrep version |
+   | `findings` | `tuple[Finding, ...]`: unchanged `l9.finding-bundle/v1` records, with locations relative to `path` |
+   | `coverage` | the provider's `Coverage` record |
+   | `failures` | `tuple[ProviderFailure, ...]` |
+   | `limitations` | `tuple[str, ...]`; each names its subject |
+   | `complete` | `True` only when there are no failures and `coverage` is complete for `path` |
+
+   `complete=False` with no findings never means "clean". This is the same
+   rule as ADR 0020 decision 2 and the LSP's own fail-closed adapter. A
+   missing `semgrep` executable, an unsupported version, a timeout, an output
+   overflow or a parse error each give `complete=False`, with the
+   `ProviderFailure` that the batch path would have recorded. The result holds
+   no source content (ADR 0025, `.l9/release-policy.yaml`).
+
+5. **Stateless and synchronous.** The SDK keeps no workspace, document
+   overlay, version or dependency state, and holds no event loop. The LSP's
+   `AnalysisSession` implementation, an adapter in `l9-ci-debt-lsp`, owns
+   overlays, versions and cancellation. It runs `evaluate_source` in a worker
+   thread, checks `content_sha256` and the document version before it
+   publishes, and drops a stale or cancelled result. `dependencies` is `()`,
+   because one file is evaluated alone. That is a declared limitation of this
+   version, not a hidden gap.
+
+6. **How the result meets the LSP protocol.** The LSP adapter needs only
+   public imports: `from l9_ci.evaluation import evaluate_source` and the
+   public `l9_ci.contracts` types. Its `evaluate_document` returns
+   `SDKAnalysisResult(findings=<projected>, limitations=evaluation.limitations,
+   complete=evaluation.complete, dependencies=())`. The LSP diagnostics builder
+   checks each finding against `l9.sdk-finding/v1`. That contract differs from
+   `l9.finding-bundle/v1` in more than field names:
+   - lines are 0-based, not 1-based;
+   - it has `document_identity` and `uri`;
+   - it has its own severity vocabulary;
+   - its `evidence` is embedded, where the bundle's is referenced.
+
+   So the projection is an explicit step. **Proposed placement:** the LSP owns
+   it, because the LSP owns the target contract, its severity vocabulary and
+   its document identity. This follows the rule that a projection lives with
+   the owner of the target shape, which is why `project_sarif_log` and
+   `project_agent_review_payload` live in the SDK. The owners may decide the
+   other way instead (see the alternatives below).
+
+7. **Compatibility.** The change only adds a package, so it is a minor version
+   (2.0.0 → 2.1.0). No existing export, CLI command, artifact protocol or
+   provider changes, and existing consumers keep working unchanged. A
+   consumer finds the capability by importing `l9_ci.evaluation` and checking
+   `SOURCE_EVALUATION_PROTOCOL` and `SOURCE_EVALUATION_SCHEMA_VERSION`. When
+   the module or a compatible version is missing, the consumer keeps its
+   fail-closed adapter and reports itself unavailable. It never falls back to
+   private modules. A breaking change to `SourceEvaluation` needs a new major
+   `schema_version` (ADR 0004).
+
+## Alternatives considered and rejected
+
+- **The SDK implements the LSP's whole `AnalysisSession` (async, stateful,
+  overlays).** This would make the SDK own editor session state, an event loop
+  and LSP versioning. That is a second product inside a batch library. It is
+  rejected unless the owner prefers that boundary, which is this order's stop
+  condition: record the preference and re-plan phase B.
+- **The LSP imports `l9_ci.pipeline` or provider internals.** Rejected: it
+  breaks `.l9/public-api.yaml` and couples the LSP to unversioned code.
+- **The LSP runs Semgrep itself.** Rejected: it creates a second scanner
+  adapter, and identity, severity and failure semantics drift (known-bad
+  witness).
+- **Accept arbitrary rule configuration or a registry name.** Rejected: it lets
+  the editor run unreviewed rules and weaken the packaged baseline (ADR 0009).
+- **Write the edit into the user's checkout, or scan the checkout.** Rejected:
+  it mutates user state, and it evaluates the saved file instead of the exact
+  version being edited.
+- **Return a whole `FindingBundle`.** Rejected for this use: a bundle carries
+  repository snapshot, policy and gate semantics that one in-memory edit does
+  not have. The result keeps the bundle's record types instead.
+- **The SDK owns the `l9.sdk-finding/v1` projection.** This is a possible
+  amendment, not a rejection. The SDK would then be the contract's producer,
+  and both owners would have to agree on who owns `l9.sdk-finding/v1`.
+
+## Consequences and follow-through
+
+- It unlocks the INT-EMIT and LSP-EMIT orders and a real LSP binding. INT-EMIT
+  emits a candidate as executable only if it runs through this public
+  evaluator (campaign D22).
+- **Implementation order (after acceptance):**
+  - `l9_ci/evaluation/`, built on `execute_and_normalize` and
+    `SemgrepProvider`;
+  - the `.l9/public-api.yaml` row and exact-export tests;
+  - the minor bump of the SDK package version;
+  - the tests named under Acceptance conditions.
+- The LSP adapter and its projection are a separate order in `l9-ci-debt-lsp`,
+  limited to public imports.
+- **Limitations of version 1.0.0:**
+  - one file at a time;
+  - no cross-file taint;
+  - Semgrep only;
+  - `l9-standard` needs registry access to fetch the community ruleset, so
+    `l9-baseline` is the profile that works offline.
+
+## Acceptance conditions
+
+These are witnesses for the implementation order. Each is `NOT_RUN` until
+another agent repeats it (campaign D23).
+
+- **B01:** `evaluate_source` runs on an exact in-memory edit, a known-bad
+  snippet for a packaged L9 rule. It reports that rule's canonical ID at the
+  edited line, with `complete=True`. A known-good edit gives no findings and
+  `complete=True`. The test uses a real Semgrep and no mock of the result. No
+  private API is imported and no scanner code is copied. Missing Semgrep gives
+  `complete=False` with a `not_installed` failure.
+- **B02:** `l9_ci.evaluation.__all__` equals its `.l9/public-api.yaml` entry.
+  Each existing public package's exports are unchanged. An existing consumer
+  test suite passes unchanged. A consumer probe for an unsupported or missing
+  version fails closed.
+- **Known-good (boundary):** an adapter that uses only public imports
+  satisfies `isinstance(adapter, AnalysisSession)` and returns an
+  `SDKAnalysisResult` whose projected findings validate against
+  `sdk-finding-consumer.schema.json`.
+- **Known-bad (boundary):** in review, a design that needs an LSP import from
+  outside `l9_ci`'s public packages, or a second scanner, is rejected.
+- `evaluate_source` never writes outside its private temporary tree, and the
+  tree is gone after the function returns or raises.

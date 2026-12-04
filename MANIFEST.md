@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 449
+Files: 450
 
 ## Contents
 
@@ -103,6 +103,7 @@ Files: 449
 - `docs/adr/0023-findings-classified-against-a-baseline-commit.md`
 - `docs/adr/0024-registry-rule-precision-for-declared-non-security-use.md`
 - `docs/adr/0025-every-reason-names-its-subjects.md`
+- `docs/adr/0026-public-source-evaluator.md`
 - `docs/adr/README.md`
 - `docs/architecture/README.md`
 - `docs/architecture/agent-review-payload.md`
