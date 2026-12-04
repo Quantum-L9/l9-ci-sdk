@@ -24,8 +24,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import shutil
 import subprocess
 import sys
 from importlib.resources import files
@@ -33,13 +31,10 @@ from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
+from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
 # The CI step that runs this file sets L9_REQUIRE_SEMGREP=1: there a missing
 # executable is a broken step, not a reason to skip, so the tests run and fail.
-_needs_semgrep = pytest.mark.skipif(
-    shutil.which("semgrep") is None and os.environ.get("L9_REQUIRE_SEMGREP") != "1",
-    reason="semgrep executable not available on PATH",
-)
 
 _RULE = "L9-PYTHON-EXEC-EVAL-USE"
 _CALL = "ev" + "al"

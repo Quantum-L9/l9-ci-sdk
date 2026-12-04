@@ -20,22 +20,18 @@ fixtures are enforced in CI either way.
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from l9_ci.rulesets.semgrep import ruleset_dir
+from tests.semgrep_requirement import SEMGREP as _SEMGREP
+from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "semgrep" / "rules" / "python"
 FIXTURED_RULE_FILES = ("l9-logging", "l9-routing", "l9-transport")
-
-_SEMGREP = shutil.which("semgrep")
-_needs_semgrep = pytest.mark.skipif(
-    _SEMGREP is None, reason="semgrep executable not available on PATH"
-)
 
 
 @pytest.mark.parametrize("stem", FIXTURED_RULE_FILES)

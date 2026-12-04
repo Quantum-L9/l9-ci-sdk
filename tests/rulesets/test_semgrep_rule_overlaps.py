@@ -13,8 +13,6 @@ real-Semgrep tests below check the supersession on every shell=True form.
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -31,6 +29,7 @@ from l9_ci.rulesets.semgrep.overlaps import (
     packaged_rule_overlaps,
 )
 from tests.commands.test_semgrep_command import _build_run_namespace
+from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
 REGISTRY_RULE = "python.lang.security.audit.subprocess-shell-true.subprocess-shell-true"
 L9_RULE = "l9.baseline.python.subprocess-shell-true"
@@ -38,11 +37,6 @@ L9_RULE = "l9.baseline.python.subprocess-shell-true"
 # not read them as product code (the convention of l9-file-permissions); passed
 # to Semgrep as a .py copy in a temporary directory.
 FORMS = Path("tests/fixtures/semgrep/rules/overlaps/shell_true_forms.pyfixture")
-
-_needs_semgrep = pytest.mark.skipif(
-    shutil.which("semgrep") is None and os.environ.get("L9_REQUIRE_SEMGREP") != "1",
-    reason="semgrep executable not available on PATH",
-)
 
 
 def _packaged_rules(language: str) -> dict[str, dict]:

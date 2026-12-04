@@ -12,8 +12,6 @@ from __future__ import annotations
 
 import ast
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -29,17 +27,13 @@ from l9_ci.rulesets.semgrep.precision import (
     packaged_rule_precisions,
     rule_precision_path,
 )
+from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
 SHA1_RULE = "python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1"
 FORMS = Path("tests/fixtures/semgrep/rules/precision/sha1_forms.pyfixture")
 # Line numbers of the calls in FORMS.
 DECLARED = {9, 13}
 UNDECLARED = {19, 23, 27}  # no keyword, usedforsecurity=True, a variable
-
-_needs_semgrep = pytest.mark.skipif(
-    shutil.which("semgrep") is None and os.environ.get("L9_REQUIRE_SEMGREP") != "1",
-    reason="semgrep executable not available on PATH",
-)
 
 
 def test_the_packaged_declaration_covers_the_sha1_rule() -> None:

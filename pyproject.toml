@@ -35,6 +35,9 @@ Repository = "https://github.com/Quantum-L9/l9-ci-sdk"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = ["memory-bank", ".git", ".venv", "venv", "node_modules"]
+markers = [
+    "semgrep: runs the real Semgrep executable; selected by the ci.yml Semgrep step (tests/semgrep_requirement.py)",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["l9_ci"]
