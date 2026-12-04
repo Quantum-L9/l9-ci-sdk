@@ -91,6 +91,12 @@ class ProviderNormalizationContext:
     repository_root: Path
     provider_version: str | None
     required: bool
+    # The repository-relative files the run was asked to analyze (the
+    # execution request's ``targets``). Empty means the provider's default
+    # scan root, where no file was named. When set, a provider must not report
+    # coverage COMPLETE unless every one of them was analyzed: a declared
+    # target the provider silently did not scan is missing evidence.
+    declared_targets: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

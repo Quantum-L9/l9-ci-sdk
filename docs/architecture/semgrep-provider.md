@@ -61,6 +61,23 @@ Entries in the report’s top-level errors array follow Semgrep's own `level`:
   `tests/providers/semgrep/test_provider.py`, including the real captured
   report `tests/fixtures/semgrep/report-timeout-captured.json`.
 
+Declared targets
+
+A run that names its targets (`ProviderExecutionRequest.targets`, which the
+bounded runner hands to normalization as
+`ProviderNormalizationContext.declared_targets`) is reconciled against the
+report's `paths.scanned`. A declared target that is not in it counts as
+considered, not analyzed; coverage is partial and the limitation names it
+(`<n> of <m> declared target(s) were not scanned by Semgrep and have no
+coverage: <paths>`). A required provider's gate is therefore `incomplete`,
+never `pass`. Semgrep 1.186.0 drops an explicit target whose suffix it does not
+recognise (`.pyfixture`) with no error and no `paths.skipped` entry, so seven
+declared targets with six scanned used to report complete coverage, 6 of 6
+(CI-CONSTELLATION v4 T-PROBE, R1). A run with no named targets is unchanged.
+Witnesses: `tests/providers/semgrep/test_declared_target_coverage.py`,
+including the real captured report
+`tests/fixtures/semgrep/report-declared-target-not-scanned.json`.
+
 Strict mode
 
 Strict mode fails when:

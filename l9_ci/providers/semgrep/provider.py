@@ -486,6 +486,25 @@ class SemgrepProvider:
             findings,
         )
         limitations.extend(coverage_limitations)
+        # A declared target Semgrep did not scan was never analyzed, whatever
+        # the reason: Semgrep 1.186.0 drops an explicit target whose suffix
+        # it does not recognise (e.g. ``.pyfixture``) with no error and no
+        # ``paths.skipped`` entry. It counts as considered, not analyzed, and
+        # coverage cannot be COMPLETE without it.
+        declared_targets = {
+            SourceLocation(target).normalized_path
+            for target in context.declared_targets
+        }
+        unscanned_targets = sorted(declared_targets - analyzed_paths)
+        considered_paths = set(considered_paths) | declared_targets
+        if unscanned_targets:
+            limitations.append(
+                subject_reason(
+                    f"{len(unscanned_targets)} of {len(declared_targets)} declared "
+                    "target(s) were not scanned by Semgrep and have no coverage",
+                    unscanned_targets,
+                )
+            )
         incomplete_paths = {path for _, path, _ in incomplete_pairs}
         for rule_id, path, error_type in sorted(incomplete_pairs):
             limitations.append(
@@ -495,12 +514,13 @@ class SemgrepProvider:
         analyzed_paths = set(analyzed_paths) - incomplete_paths
         # Coverage is COMPLETE when the report exposed a verified scanned
         # inventory, no fatal report error occurred and every rule finished
-        # on every file. Other warn-level entries stay limitations (honour
+        # on every file, and every declared target was scanned. Other
+        # warn-level entries stay limitations (honour
         # semgrep level=warn). A rule/file pair that did not finish makes the
         # file not fully analyzed and coverage PARTIAL, so a required
         # provider's gate is INCOMPLETE, never a pass. A zero-finding report
         # with no verified paths.scanned must not present as COMPLETE either.
-        if failures or not coverage_verified or incomplete_pairs:
+        if failures or not coverage_verified or incomplete_pairs or unscanned_targets:
             coverage_status = CoverageStatus.PARTIAL
         else:
             coverage_status = CoverageStatus.COMPLETE

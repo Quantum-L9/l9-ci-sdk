@@ -1,0 +1,1486 @@
+{
+  "errors": [],
+  "paths": {
+    "scanned": [
+      "fixtures/l9-routing.py",
+      "fixtures/routing_pyfixture_copy.py",
+      "heldout/decoy_marker.py",
+      "heldout/gate_client_ok.py",
+      "heldout/ingress_ok.py",
+      "heldout/unrelated.py"
+    ]
+  },
+  "results": [
+    {
+      "check_id": "l9.routing.requests-direct-node-dispatch",
+      "end": {
+        "col": 48,
+        "line": 67,
+        "offset": 2440
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via requests is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-001"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 19,
+        "line": 67,
+        "offset": 2411
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 36,
+        "line": 67,
+        "offset": 2428
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 20,
+        "line": 67,
+        "offset": 2412
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 48,
+        "line": 73,
+        "offset": 2702
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 19,
+        "line": 73,
+        "offset": 2673
+      }
+    },
+    {
+      "check_id": "l9.routing.requests-direct-node-dispatch",
+      "end": {
+        "col": 48,
+        "line": 73,
+        "offset": 2702
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via requests is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-001"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 19,
+        "line": 73,
+        "offset": 2673
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 36,
+        "line": 73,
+        "offset": 2690
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 20,
+        "line": 73,
+        "offset": 2674
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 33,
+        "line": 75,
+        "offset": 2835
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 75,
+        "offset": 2818
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 33,
+        "line": 75,
+        "offset": 2835
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 75,
+        "offset": 2818
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 26,
+        "line": 77,
+        "offset": 2922
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 77,
+        "offset": 2912
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 38,
+        "line": 80,
+        "offset": 3110
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 19,
+        "line": 80,
+        "offset": 3091
+      }
+    },
+    {
+      "check_id": "l9.routing.requests-direct-node-dispatch",
+      "end": {
+        "col": 38,
+        "line": 80,
+        "offset": 3110
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via requests is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-001"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 19,
+        "line": 80,
+        "offset": 3091
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 40,
+        "line": 82,
+        "offset": 3211
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 17,
+        "line": 82,
+        "offset": 3188
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 19,
+        "line": 85,
+        "offset": 3358
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 85,
+        "offset": 3355
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 19,
+        "line": 85,
+        "offset": 3358
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 85,
+        "offset": 3355
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 48,
+        "line": 87,
+        "offset": 3467
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 28,
+        "line": 87,
+        "offset": 3447
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 34,
+        "line": 89,
+        "offset": 3553
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 22,
+        "line": 89,
+        "offset": 3541
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 38,
+        "line": 91,
+        "offset": 3643
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 27,
+        "line": 91,
+        "offset": 3632
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 35,
+        "line": 94,
+        "offset": 3798
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 17,
+        "line": 94,
+        "offset": 3780
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 42,
+        "line": 101,
+        "offset": 4034
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 30,
+        "line": 101,
+        "offset": 4022
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 33,
+        "line": 107,
+        "offset": 4225
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 30,
+        "line": 107,
+        "offset": 4222
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 51,
+        "line": 134,
+        "offset": 5542
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 134,
+        "offset": 5507
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 48,
+        "line": 136,
+        "offset": 5695
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 136,
+        "offset": 5663
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 48,
+        "line": 136,
+        "offset": 5695
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 136,
+        "offset": 5663
+      }
+    },
+    {
+      "check_id": "l9.routing.requests-direct-node-dispatch",
+      "end": {
+        "col": 36,
+        "line": 138,
+        "offset": 5801
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via requests is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-001"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 19,
+        "line": 138,
+        "offset": 5784
+      }
+    },
+    {
+      "check_id": "l9.routing.requests-direct-node-dispatch",
+      "end": {
+        "col": 56,
+        "line": 140,
+        "offset": 5927
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via requests is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-001"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 18,
+        "line": 140,
+        "offset": 5889
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 43,
+        "line": 142,
+        "offset": 6037
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 17,
+        "line": 142,
+        "offset": 6011
+      }
+    },
+    {
+      "check_id": "l9.routing.requests-direct-node-dispatch",
+      "end": {
+        "col": 29,
+        "line": 146,
+        "offset": 6202
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via requests is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-001"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 23,
+        "line": 146,
+        "offset": 6196
+      }
+    },
+    {
+      "check_id": "l9.routing.requests-direct-node-dispatch",
+      "end": {
+        "col": 56,
+        "line": 148,
+        "offset": 6364
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via requests is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-001"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 30,
+        "line": 148,
+        "offset": 6338
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 46,
+        "line": 148,
+        "offset": 6354
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 31,
+        "line": 148,
+        "offset": 6339
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 47,
+        "line": 151,
+        "offset": 6578
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 151,
+        "offset": 6547
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 37,
+        "line": 151,
+        "offset": 6568
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 17,
+        "line": 151,
+        "offset": 6548
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 50,
+        "line": 153,
+        "offset": 6733
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 27,
+        "line": 153,
+        "offset": 6710
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 50,
+        "line": 153,
+        "offset": 6733
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 27,
+        "line": 153,
+        "offset": 6710
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 58,
+        "line": 159,
+        "offset": 6968
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 25,
+        "line": 159,
+        "offset": 6935
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 49,
+        "line": 164,
+        "offset": 7243
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 33,
+        "line": 164,
+        "offset": 7227
+      }
+    },
+    {
+      "check_id": "l9.routing.requests-direct-node-dispatch",
+      "end": {
+        "col": 38,
+        "line": 167,
+        "offset": 7389
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via requests is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-001"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 16,
+        "line": 167,
+        "offset": 7367
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 54,
+        "line": 267,
+        "offset": 11352
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 25,
+        "line": 267,
+        "offset": 11323
+      }
+    },
+    {
+      "check_id": "l9.routing.httpx-direct-node-dispatch",
+      "end": {
+        "col": 54,
+        "line": 267,
+        "offset": 11352
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Direct node dispatch via httpx is forbidden. Route follow-up work through GateClient.send_to_gate(packet).",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-002"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 25,
+        "line": 267,
+        "offset": 11323
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 42,
+        "line": 267,
+        "offset": 11340
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 26,
+        "line": 267,
+        "offset": 11324
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 34,
+        "line": 270,
+        "offset": 11532
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 21,
+        "line": 270,
+        "offset": 11519
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 34,
+        "line": 275,
+        "offset": 11703
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/l9-routing.py",
+      "start": {
+        "col": 18,
+        "line": 275,
+        "offset": 11687
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 51,
+        "line": 59,
+        "offset": 2684
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 38,
+        "line": 59,
+        "offset": 2671
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 62,
+        "line": 64,
+        "offset": 2861
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 49,
+        "line": 64,
+        "offset": 2848
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 40,
+        "line": 82,
+        "offset": 3300
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 27,
+        "line": 82,
+        "offset": 3287
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 30,
+        "line": 85,
+        "offset": 3424
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 17,
+        "line": 85,
+        "offset": 3411
+      }
+    },
+    {
+      "check_id": "l9.routing.gateclient-bypass-execute",
+      "end": {
+        "col": 42,
+        "line": 87,
+        "offset": 3529
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Raw /execute calls bypass GateClient and are forbidden for node follow-up work.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-004"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 29,
+        "line": 87,
+        "offset": 3516
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 44,
+        "line": 100,
+        "offset": 4085
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 15,
+        "line": 100,
+        "offset": 4056
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 64,
+        "line": 106,
+        "offset": 4309
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 35,
+        "line": 106,
+        "offset": 4280
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 62,
+        "line": 108,
+        "offset": 4422
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 33,
+        "line": 108,
+        "offset": 4393
+      }
+    },
+    {
+      "check_id": "l9.routing.hardcoded-peer-node-url",
+      "end": {
+        "col": 45,
+        "line": 110,
+        "offset": 4518
+      },
+      "extra": {
+        "engine_kind": "OSS",
+        "fingerprint": "requires login",
+        "lines": "requires login",
+        "message": "Hardcoded peer node URLs are forbidden in runtime/orchestrator code. Gate is routing authority.",
+        "metadata": {
+          "autofix_safe": false,
+          "contract": "Gate_only_routing",
+          "l9": {
+            "canonical_rule_id": "AST-ROUTING-003"
+          },
+          "mode": "shadow"
+        },
+        "severity": "WARNING",
+        "validation_state": "NO_VALIDATOR"
+      },
+      "path": "fixtures/routing_pyfixture_copy.py",
+      "start": {
+        "col": 16,
+        "line": 110,
+        "offset": 4489
+      }
+    }
+  ],
+  "version": "1.186.0"
+}
