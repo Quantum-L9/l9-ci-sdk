@@ -1,10 +1,12 @@
 # ADR 0026: A public, stateless source evaluator over the existing Semgrep provider
 
 ## Status
-Proposed. Accepting, amending or rejecting it is the SDK owner's decision. The
-order that drafted it has no authority to accept it. Nothing in this ADR is
-implemented. The implementation is a separate follow-on order that starts only
-after the ADR is accepted.
+Accepted. Proposed in #159 and accepted as written, with no amendment.
+Nothing in this ADR is implemented yet. The implementation is a separate
+follow-on order.
+
+**Decision record:** Accepted by the SDK owner (operator), 2026-12-04, recorded
+as campaign decision D10 in the CTO session.
 
 **Decision owner:** `Quantum-L9/l9-ci-sdk` owns the public evaluator, its
 result protocol and its compatibility. `Quantum-L9/l9-ci-debt-lsp` owns its
