@@ -32,6 +32,7 @@ updated: 2026-10-15
 | [0023](0023-findings-classified-against-a-baseline-commit.md) | Findings are classified new or pre-existing against a baseline commit | Accepted |
 | [0024](0024-registry-rule-precision-for-declared-non-security-use.md) | A registry finding is withheld where the code declares a non-security use | Accepted |
 | [0025](0025-every-reason-names-its-subjects.md) | Every failure reason names its subjects | Accepted |
+| [0026](0026-public-source-evaluator.md) | A public, stateless source evaluator over the existing Semgrep provider | Accepted (SDK owner, 2026-12-04, campaign decision D10) |
 
 ## Ledger rules
 

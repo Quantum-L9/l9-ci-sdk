@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 455
+Files: 457
 
 ## Contents
 
@@ -103,6 +103,7 @@ Files: 455
 - `docs/adr/0023-findings-classified-against-a-baseline-commit.md`
 - `docs/adr/0024-registry-rule-precision-for-declared-non-security-use.md`
 - `docs/adr/0025-every-reason-names-its-subjects.md`
+- `docs/adr/0026-public-source-evaluator.md`
 - `docs/adr/README.md`
 - `docs/architecture/README.md`
 - `docs/architecture/agent-review-payload.md`
@@ -297,6 +298,7 @@ Files: 455
 - `scripts/generate_validation_report.py`
 - `scripts/harvest_donor_evidence.py`
 - `tests/__init__.py`
+- `tests/architecture/test_adr_0026_lsp_protocol_audit.py`
 - `tests/architecture/test_core_toolchain_lock_alignment.py`
 - `tests/architecture/test_dependency_boundaries.py`
 - `tests/architecture/test_l9_wiring.py`
