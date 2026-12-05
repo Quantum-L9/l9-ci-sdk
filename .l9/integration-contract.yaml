@@ -126,9 +126,12 @@ CLI:
         kept, and anything unprovable keeps the finding.
         Coverage is reconciled against the run's declared targets
         (ProviderExecutionRequest.targets, handed to normalization as the
-        optional ProviderNormalizationContext.declared_targets): a declared
-        target absent from Semgrep's paths.scanned, such as a file whose suffix
-        Semgrep does not recognise, counts as considered and not analyzed,
+        optional ProviderNormalizationContext.declared_targets). Only targets
+        of a language whose files the run scanned are reconciled (Semgrep's
+        language-suffix table; a declared .pyfixture counts as python); a
+        target of another language (README, LICENSE, JSON in a Python run) is
+        neither considered nor missing. A reconciled target absent from
+        Semgrep's paths.scanned counts as considered and not analyzed,
         coverage is partial and a limitation names it, so a required run's
         gate is incomplete, never pass. A caller that declares no targets (the
         default) gets the previous behaviour; the field is additive and no
