@@ -12,6 +12,8 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from l9_ci.artifacts import validate_bundle, write_bundle_atomic
 from l9_ci.contracts import (
     Coverage,
@@ -151,12 +153,62 @@ class SemgrepPipelineRequest:
     # ``--baseline-commit`` and each finding is classified new, pre-existing or
     # unknown. Requires execute mode and a finding policy.
     baseline_commit: str | None = None
+    # The language the run was asked to analyse (``semgrep run --language``).
+    # With the ``languages`` of the rules in each local ``--config`` it
+    # executes, it tells normalization which declared targets the run had to
+    # analyse (ProviderNormalizationContext.languages).
+    languages: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class SemgrepPipelineResult:
     bundle: FindingBundle
     output_path: Path
+
+
+def _config_rule_languages(arguments: tuple[str, ...]) -> set[str]:
+    """The ``languages`` of the rules in each local ``--config`` file or directory.
+
+    A registry config (``p/python``) is not a local path and adds nothing; an
+    unreadable or malformed file adds nothing either, and the requested
+    language still applies.
+    """
+    paths: list[Path] = []
+    for flag, value in zip(arguments, arguments[1:], strict=False):
+        if flag != "--config":
+            continue
+        config = Path(value)
+        if config.is_dir():
+            paths.extend(
+                sorted(
+                    path
+                    for path in config.rglob("*")
+                    if path.suffix in {".yml", ".yaml"} and path.is_file()
+                )
+            )
+        elif config.is_file():
+            paths.append(config)
+    languages: set[str] = set()
+    for path in paths:
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        rules = document.get("rules") if isinstance(document, dict) else None
+        for rule in rules if isinstance(rules, list) else ():
+            declared = rule.get("languages") if isinstance(rule, dict) else None
+            if isinstance(declared, list):
+                languages.update(str(item) for item in declared)
+    return languages
+
+
+def _run_languages(request: SemgrepPipelineRequest) -> tuple[str, ...]:
+    return tuple(
+        sorted(
+            set(request.languages)
+            | _config_rule_languages(tuple(request.execution_arguments))
+        )
+    )
 
 
 def _supported_version(raw: str) -> str:
@@ -321,6 +373,7 @@ def run_semgrep_pipeline(request: SemgrepPipelineRequest) -> SemgrepPipelineResu
         repository_root=request.repository_root,
         provider_version=provider_version,
         required=request.required,
+        languages=_run_languages(request),
     )
     if request.execute:
         normalization = execute_and_normalize(

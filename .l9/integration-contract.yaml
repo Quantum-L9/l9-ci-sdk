@@ -127,9 +127,13 @@ CLI:
         Coverage is reconciled against the run's declared targets
         (ProviderExecutionRequest.targets, handed to normalization as the
         optional ProviderNormalizationContext.declared_targets). Only targets
-        whose suffix Semgrep maps to a language the run scanned are reconciled
-        (Semgrep's language-suffix table); a target of another language or of
-        an unmapped suffix (README, LICENSE, JSON or .pyfixture in a Python run)
+        whose suffix belongs to a language the run was asked to analyse are
+        reconciled: ProviderNormalizationContext.languages, which the pipeline
+        sets from --language and the `languages` of the rules in each local
+        --config (a TypeScript run is typescript and javascript); when it is
+        empty, every language claiming a scanned file. A suffix two languages
+        share (.js) counts for both. A target of another language or of an
+        unmapped suffix (README, LICENSE, JSON or .pyfixture in a Python run)
         is neither considered nor missing. A reconciled target absent from
         Semgrep's paths.scanned counts as considered and not analyzed,
         coverage is partial and a limitation names it, so a required run's

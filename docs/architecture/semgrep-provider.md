@@ -67,7 +67,12 @@ A run that names its targets (`ProviderExecutionRequest.targets`, which the
 bounded runner hands to normalization as
 `ProviderNormalizationContext.declared_targets`) is reconciled against the
 report's `paths.scanned`. Only targets whose suffix Semgrep maps to a language
-the run scanned are reconciled: a required central run declares every tracked
+the run was asked to analyse are reconciled
+(`ProviderNormalizationContext.languages`: the pipeline sets it from
+`--language` and the `languages` of the rules in each local `--config`, so a
+TypeScript run is `typescript` and `javascript`; when it is empty, every
+language claiming a scanned file; a suffix two languages share, `.js`, counts
+for both): a required central run declares every tracked
 file, and README, LICENSE, JSON or `.pyfixture` files in a Python run are
 neither considered nor missing (Semgrep maps no language to `.pyfixture`, so it
 leaves such a target out with no error and no `paths.skipped` entry; that is not

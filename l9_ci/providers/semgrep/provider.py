@@ -491,12 +491,17 @@ class SemgrepProvider:
         # and coverage cannot be COMPLETE without it. A required central run
         # declares every tracked file, so targets of other languages (README,
         # LICENSE, JSON in a Python run) are not reconciled; a declared target
-        # is reconciled only when its language is one whose files the run
-        # scanned (see _declared_language).
-        run_languages = {
-            language
-            for path in analyzed_paths
-            if (language := _declared_language(path)) is not None
+        # is reconciled when its suffix belongs to any language the run was
+        # asked to analyse (context.languages; when unknown, every language
+        # claiming a scanned file), so a suffix two languages share (.js) is
+        # never hidden behind the other one.
+        run_languages = set(context.languages) or {
+            language for path in analyzed_paths for language in _path_languages(path)
+        }
+        run_suffixes = {
+            suffix
+            for language in run_languages
+            for suffix in _LANGUAGE_SUFFIXES.get(language, ())
         }
         declared_targets = {
             path
@@ -504,7 +509,7 @@ class SemgrepProvider:
                 SourceLocation(target).normalized_path
                 for target in context.declared_targets
             )
-            if _declared_language(path) in run_languages
+            if _matches_suffix(path, run_suffixes)
         }
         unscanned_targets = sorted(declared_targets - analyzed_paths)
         considered_paths = set(considered_paths) | declared_targets
@@ -579,23 +584,28 @@ _LANGUAGE_SUFFIXES: Mapping[str, tuple[str, ...]] = {
 }
 
 
-def _declared_language(path: str) -> str | None:
-    """The language Semgrep maps a repository-relative path to, or None.
+def _matches_suffix(path: str, suffixes: set[str] | tuple[str, ...]) -> bool:
+    """Whether Semgrep's suffix table maps ``path`` through one of ``suffixes``.
 
-    Only Semgrep's own suffix mapping counts: a file it does not map (a
-    README, LICENSE, ``.pyfixture``) is out of every run's language, neither
-    considered nor missing.
+    A dotted entry is a file suffix; a bare one (``dockerfile``) a file name.
     """
     name = path.rsplit("/", 1)[-1].lower()
-    for language, suffixes in _LANGUAGE_SUFFIXES.items():
-        for suffix in suffixes:
-            # A dotted entry is a suffix; a bare one ("dockerfile") a file name.
-            matched = (
-                name.endswith(suffix) if suffix.startswith(".") else name == suffix
-            )
-            if matched:
-                return language
-    return None
+    return any(
+        name.endswith(suffix) if suffix.startswith(".") else name == suffix
+        for suffix in suffixes
+    )
+
+
+def _path_languages(path: str) -> set[str]:
+    """Every language whose Semgrep suffixes map ``path`` (``.js`` is both
+    javascript and typescript). A file Semgrep maps to no language (a README,
+    LICENSE, ``.pyfixture``) has none and is out of every run's language.
+    """
+    return {
+        language
+        for language, suffixes in _LANGUAGE_SUFFIXES.items()
+        if _matches_suffix(path, suffixes)
+    }
 
 
 def _coverage_paths(

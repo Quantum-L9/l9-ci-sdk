@@ -454,6 +454,7 @@ def _request(
             else {}
         ),
         baseline_commit=getattr(args, "baseline_commit", None),
+        languages=((args.language,) if hasattr(args, "language") else ()),
         superseded_rules={
             rule: item.rule_id
             for item in _active_rule_overlaps(args)

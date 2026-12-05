@@ -344,3 +344,84 @@ def test_audit_dropped_js_in_a_typescript_run_is_not_complete() -> None:
 
     assert result.coverage.status is CoverageStatus.PARTIAL, result.coverage
     assert any("src/legacy.js" in item for item in result.coverage.limitations)
+
+
+def _normalize_languages(
+    scanned: list[str], declared: tuple[str, ...], languages: tuple[str, ...]
+):
+    report = _report()
+    report["paths"] = {"scanned": scanned}
+    report["results"] = []
+    return SemgrepProvider().normalize(
+        report,
+        ProviderNormalizationContext(
+            snapshot_id="snapshot-1",
+            repository_root=Path(".").resolve(),
+            provider_version="1.186.0",
+            required=True,
+            declared_targets=declared,
+            languages=languages,
+        ),
+    )
+
+
+def test_the_requested_languages_decide_which_targets_are_reconciled() -> None:
+    # A TypeScript run (its rules declare typescript and javascript): every
+    # .js/.ts target counts, the README and JSON do not.
+    result = _normalize_languages(
+        ["src/app.ts"],
+        ("src/app.ts", "src/legacy.js", "src/view.tsx", "README.md", "data.json"),
+        ("javascript", "typescript"),
+    )
+
+    assert result.coverage.status is CoverageStatus.PARTIAL
+    assert result.coverage.files_considered == 3
+    named = [i for i in result.coverage.limitations if "declared target" in i]
+    assert len(named) == 1
+    assert "src/legacy.js" in named[0] and "src/view.tsx" in named[0]
+    assert "README.md" not in named[0] and "data.json" not in named[0]
+
+
+def test_a_requested_language_with_nothing_scanned_is_not_self_confirmed() -> None:
+    # Every declared .py target dropped while another file was scanned: the
+    # requested language still makes them count.
+    result = _normalize_languages(
+        ["notes/setup.sh"], ("app/main.py", "notes/setup.sh"), ("python",)
+    )
+
+    assert result.coverage.status is CoverageStatus.PARTIAL
+    assert any("app/main.py" in i for i in result.coverage.limitations)
+
+
+def test_the_pipeline_reads_the_run_languages_from_its_rules() -> None:
+    from l9_ci.pipeline.semgrep import SemgrepPipelineRequest, _run_languages
+
+    def languages(language: str) -> tuple[str, ...]:
+        return _run_languages(
+            SemgrepPipelineRequest(
+                report_path=Path("report.json"),
+                repository_root=Path("."),
+                SDK_version="2.0.0",
+                output_path=Path("bundle.json"),
+                execution_arguments=("--config", str(ruleset_dir(language))),
+                languages=(language,),
+            )
+        )
+
+    assert languages("python") == ("python",)
+    assert languages("typescript") == ("javascript", "typescript")
+
+
+def test_a_registry_config_adds_only_the_requested_language() -> None:
+    from l9_ci.pipeline.semgrep import SemgrepPipelineRequest, _run_languages
+
+    request = SemgrepPipelineRequest(
+        report_path=Path("report.json"),
+        repository_root=Path("."),
+        SDK_version="2.0.0",
+        output_path=Path("bundle.json"),
+        execution_arguments=("--config", "p/python"),
+        languages=("python",),
+    )
+
+    assert _run_languages(request) == ("python",)
