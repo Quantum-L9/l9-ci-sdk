@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 460
+Files: 461
 
 ## Contents
 
@@ -342,6 +342,7 @@ Files: 460
 - `tests/contracts/test_sarif_contract.py`
 - `tests/contracts/test_schema_conformance.py`
 - `tests/evaluation/test_evaluate_source.py`
+- `tests/evaluation/test_version_cache.py`
 - `tests/execution/test_profiles.py`
 - `tests/execution/test_selection.py`
 - `tests/fixtures/semgrep/core-semgrep-policy-v4.json`
