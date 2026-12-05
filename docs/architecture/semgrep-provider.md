@@ -66,18 +66,17 @@ Declared targets
 A run that names its targets (`ProviderExecutionRequest.targets`, which the
 bounded runner hands to normalization as
 `ProviderNormalizationContext.declared_targets`) is reconciled against the
-report's `paths.scanned`. Only targets of a language whose files the run
-scanned are reconciled: a required central run declares every tracked file, and
-README, LICENSE or JSON files in a Python run are neither considered nor
-missing. A declared `.pyfixture` counts as Python (a named rule: Semgrep does
-not map that suffix). A reconciled target that is not in `paths.scanned` counts
-as considered, not analyzed; coverage is partial and the limitation names it
-(`<n> of <m> declared target(s) in the run's languages (<languages>) were not
-scanned by Semgrep and have no coverage: <paths>`). A required provider's gate is therefore `incomplete`,
-never `pass`. Semgrep 1.186.0 drops an explicit target whose suffix it does not
-recognise (`.pyfixture`) with no error and no `paths.skipped` entry, so seven
-declared targets with six scanned used to report complete coverage, 6 of 6
-(CI-CONSTELLATION v4 T-PROBE, R1). A run with no named targets is unchanged.
+report's `paths.scanned`. Only targets whose suffix Semgrep maps to a language
+the run scanned are reconciled: a required central run declares every tracked
+file, and README, LICENSE, JSON or `.pyfixture` files in a Python run are
+neither considered nor missing (Semgrep maps no language to `.pyfixture`, so it
+leaves such a target out with no error and no `paths.skipped` entry; that is not
+a gap in a Python run, CI-CONSTELLATION v4 T-PROBE R1). A reconciled target that
+is not in `paths.scanned`, such as a declared `.py` file, counts as considered,
+not analyzed; coverage is partial and the limitation names it (`<n> of <m>
+declared target(s) in the run's languages (<languages>) were not scanned by
+Semgrep and have no coverage: <paths>`). A required provider's gate is
+therefore `incomplete`, never `pass`. A run with no named targets is unchanged.
 Witnesses: `tests/providers/semgrep/test_declared_target_coverage.py`,
 including the real captured report
 `tests/fixtures/semgrep/report-declared-target-not-scanned.json`.

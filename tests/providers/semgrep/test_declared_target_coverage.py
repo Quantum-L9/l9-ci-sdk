@@ -1,18 +1,24 @@
-"""A declared target Semgrep did not scan is missing evidence, never COMPLETE.
+"""A declared in-language target Semgrep did not scan is missing evidence.
 
-Semgrep 1.186.0 drops an explicit target whose suffix it does not recognise
-(here ``.pyfixture``): the file is absent from ``paths.scanned``, with no error
-and no ``paths.skipped`` entry. Normalization used to reconcile coverage only
-against the report, so seven declared targets with six scanned still reported
-coverage COMPLETE, 6 of 6, and a required run could PASS on evidence it never
-produced (CI-CONSTELLATION v4 T-PROBE receipt, residual R1).
+Coverage is reconciled against the run's declared targets, but only those whose
+suffix Semgrep maps to a language the run analysed: a required central run
+declares every tracked file (l9_ci/rulesets/semgrep/scope.py), and a README, a
+LICENSE or a ``.pyfixture`` is out of a Python run's language, neither
+considered nor missing. A declared ``.py`` target that is absent from
+``paths.scanned`` was never analyzed, so coverage is PARTIAL with a limitation
+naming it, and a required run's gate is INCOMPLETE, never PASS.
 
-The fixture is that run, captured: see
-report-declared-target-not-scanned.provenance.yaml.
+The fixture is a real Semgrep 1.186.0 run with seven declared targets and six
+scanned (the seventh, ``fixtures/l9-routing.pyfixture``, is the T-PROBE R1
+case; see report-declared-target-not-scanned.provenance.yaml). The in-language
+regression removes one declared ``.py`` target from that report's
+``paths.scanned``: Semgrep does not drop a ``.py`` target on its own, so the
+case is built from the captured report rather than captured.
 """
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
@@ -40,7 +46,7 @@ from tests.semgrep_requirement import requires_semgrep
 FIXTURE_ROOT = Path("tests/fixtures/semgrep")
 FIXTURE = FIXTURE_ROOT / "report-declared-target-not-scanned.json"
 PROVENANCE = FIXTURE_ROOT / "report-declared-target-not-scanned.provenance.yaml"
-UNSCANNED = "fixtures/l9-routing.pyfixture"
+PYFIXTURE = "fixtures/l9-routing.pyfixture"
 SCANNED = (
     "fixtures/l9-routing.py",
     "fixtures/routing_pyfixture_copy.py",
@@ -51,19 +57,28 @@ SCANNED = (
 )
 DECLARED = (
     "fixtures/l9-routing.py",
-    UNSCANNED,
+    PYFIXTURE,
     *SCANNED[1:],
 )
+# The in-language regression: a declared .py target absent from paths.scanned.
+DROPPED = "heldout/unrelated.py"
 
 
-def _report() -> dict[str, Any]:
+def _report(*, drop: str | None = None) -> dict[str, Any]:
     report: dict[str, Any] = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    if drop is not None:
+        report = copy.deepcopy(report)
+        report["paths"]["scanned"] = [
+            path for path in report["paths"]["scanned"] if path != drop
+        ]
     return report
 
 
-def _normalize(declared: tuple[str, ...], *, required: bool = True):
+def _normalize(
+    declared: tuple[str, ...], *, required: bool = True, drop: str | None = None
+):
     return SemgrepProvider().normalize(
-        _report(),
+        _report(drop=drop),
         ProviderNormalizationContext(
             snapshot_id="snapshot-1",
             repository_root=Path(".").resolve(),
@@ -100,24 +115,36 @@ def test_the_fixture_is_the_captured_run() -> None:
     assert tuple(command[command.index("--") + 1 :]) == DECLARED
     paths = _report()["paths"]
     assert sorted(paths["scanned"]) == sorted(SCANNED)
-    assert UNSCANNED not in paths["scanned"]
+    assert PYFIXTURE not in paths["scanned"]
     assert "skipped" not in paths
     assert _report()["errors"] == []
 
 
-def test_a_declared_target_that_was_not_scanned_makes_coverage_partial() -> None:
-    result = _normalize(DECLARED)
+def test_a_declared_python_target_that_was_not_scanned_makes_coverage_partial() -> None:
+    result = _normalize(SCANNED, drop=DROPPED)
 
     assert result.coverage.status is CoverageStatus.PARTIAL
-    assert result.coverage.files_considered == 7
-    assert result.coverage.files_analyzed == 6
-    named = [item for item in result.coverage.limitations if UNSCANNED in item]
+    assert result.coverage.files_considered == 6
+    assert result.coverage.files_analyzed == 5
+    named = [item for item in result.coverage.limitations if DROPPED in item]
     assert len(named) == 1
-    assert "1 of 7 declared target(s) in the run's languages (python)" in named[0]
+    assert "1 of 6 declared target(s) in the run's languages (python)" in named[0]
 
 
-def test_a_required_run_with_an_unscanned_target_does_not_pass() -> None:
-    assert _gate_status(_normalize(DECLARED)) is GateStatus.INCOMPLETE
+def test_a_required_run_with_an_unscanned_python_target_does_not_pass() -> None:
+    assert _gate_status(_normalize(SCANNED, drop=DROPPED)) is GateStatus.INCOMPLETE
+
+
+def test_a_declared_pyfixture_is_out_of_language_and_coverage_stays_complete() -> None:
+    # Semgrep maps no language to .pyfixture, so a Python run does not
+    # analyse it and coverage does not wait for it (T-PROBE R1, reclassified).
+    result = _normalize(DECLARED)
+
+    assert result.coverage.status is CoverageStatus.COMPLETE
+    assert result.coverage.files_considered == 6
+    assert result.coverage.files_analyzed == 6
+    assert not [item for item in result.coverage.limitations if PYFIXTURE in item]
+    assert _gate_status(result) is GateStatus.PASS
 
 
 def test_every_declared_target_scanned_stays_complete() -> None:
@@ -132,14 +159,14 @@ def test_every_declared_target_scanned_stays_complete() -> None:
 def test_a_default_scope_run_names_no_targets_and_is_unchanged() -> None:
     # Empty targets mean Semgrep's own scan root: no file was declared, so the
     # report's inventory is all there is to reconcile against.
-    result = _normalize(())
+    result = _normalize((), drop=DROPPED)
 
     assert result.coverage.status is CoverageStatus.COMPLETE
-    assert result.coverage.files_considered == 6
+    assert result.coverage.files_considered == 5
 
 
 def test_findings_and_identity_do_not_depend_on_the_declared_scope() -> None:
-    with_scope = _normalize(DECLARED)
+    with_scope = _normalize(SCANNED, drop=DROPPED)
     without_scope = _normalize(())
 
     def identities(result) -> list[tuple[str, str | None, str]]:
@@ -160,7 +187,7 @@ def test_findings_and_identity_do_not_depend_on_the_declared_scope() -> None:
 
 
 class _ReplayProvider(SemgrepProvider):
-    """Replays the captured report through the bounded runner."""
+    """Replays a report through the bounded runner."""
 
     def __init__(self, report_path: Path) -> None:
         super().__init__()
@@ -205,7 +232,9 @@ def _context(root: Path) -> ProviderNormalizationContext:
 
 
 def test_the_runner_reconciles_the_executed_targets(tmp_path: Path) -> None:
-    provider = _ReplayProvider(FIXTURE.resolve())
+    report_path = tmp_path / "dropped.json"
+    report_path.write_text(json.dumps(_report(drop=DROPPED)), encoding="utf-8")
+    provider = _ReplayProvider(report_path)
 
     result = execute_and_normalize(
         provider, request=_request(tmp_path, DECLARED), context=_context(tmp_path)
@@ -214,11 +243,12 @@ def test_the_runner_reconciles_the_executed_targets(tmp_path: Path) -> None:
     (context,) = provider.contexts
     assert context.declared_targets == DECLARED
     assert result.coverage.status is CoverageStatus.PARTIAL
-    assert any(UNSCANNED in item for item in result.coverage.limitations)
+    assert any(DROPPED in item for item in result.coverage.limitations)
+    assert not any(PYFIXTURE in item for item in result.coverage.limitations)
 
 
 @requires_semgrep
-def test_semgrep_drops_an_unrecognised_suffix_and_coverage_says_so(
+def test_semgrep_leaves_an_unmapped_suffix_out_and_coverage_stays_complete(
     tmp_path: Path,
 ) -> None:
     source = Path("tests/fixtures/semgrep/rules/python/l9-routing.pyfixture")
@@ -244,10 +274,12 @@ def test_semgrep_drops_an_unrecognised_suffix_and_coverage_says_so(
     result = execute_and_normalize(provider, request=request, context=context)
 
     assert result.findings, "the .py copy is scanned and its positives found"
-    assert result.coverage.status is CoverageStatus.PARTIAL
-    assert result.coverage.files_considered == 2
+    assert result.coverage.status is CoverageStatus.COMPLETE
+    assert result.coverage.files_considered == 1
     assert result.coverage.files_analyzed == 1
-    assert any("routing.pyfixture" in item for item in result.coverage.limitations)
+    assert not [
+        item for item in result.coverage.limitations if "declared target" in item
+    ]
 
 
 # Audit #160 (SDK-R1-COVERAGE, auditor-2). A required central run declares

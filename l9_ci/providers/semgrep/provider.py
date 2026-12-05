@@ -578,21 +578,15 @@ _LANGUAGE_SUFFIXES: Mapping[str, tuple[str, ...]] = {
     "dockerfile": ("dockerfile",),
 }
 
-# Declared-fixture rule: a suffix that holds source of a language but that
-# Semgrep does not map to it. Such a target is of that language for
-# reconciliation, so a run of the language that leaves it unscanned reports
-# the gap instead of COMPLETE (CI-CONSTELLATION v4 T-PROBE R1, ``.pyfixture``).
-_UNMAPPED_SOURCE_SUFFIXES: Mapping[str, str] = {
-    ".pyfixture": "python",
-}
-
 
 def _declared_language(path: str) -> str | None:
-    """The language a repository-relative path belongs to, or None."""
+    """The language Semgrep maps a repository-relative path to, or None.
+
+    Only Semgrep's own suffix mapping counts: a file it does not map (a
+    README, LICENSE, ``.pyfixture``) is out of every run's language, neither
+    considered nor missing.
+    """
     name = path.rsplit("/", 1)[-1].lower()
-    for suffix, language in _UNMAPPED_SOURCE_SUFFIXES.items():
-        if name.endswith(suffix):
-            return language
     for language, suffixes in _LANGUAGE_SUFFIXES.items():
         for suffix in suffixes:
             # A dotted entry is a suffix; a bare one ("dockerfile") a file name.
