@@ -350,3 +350,69 @@ def test_the_private_tree_is_removed_after_a_failed_run(
     evaluate_source("pkg/service.py", KNOWN_BAD, "l9-baseline")
     assert list(private_tmp.iterdir()) == []
     assert os.environ["PATH"] == str(empty)
+
+
+# --- Review findings on #161: a partial parse and a failing version probe are
+# incomplete evaluations, never a clean result or an escaped exception.
+
+
+@requires_semgrep
+def test_a_partially_parsed_edit_is_incomplete(private_tmp: Path) -> None:
+    # Semgrep 1.186.0 reports `x = = 1` as a warn-level PartialParsing error
+    # while still listing the file as scanned.
+    result = evaluate_source("pkg/service.py", "x = = 1\n", "l9-baseline")
+
+    assert result.complete is False
+    assert any("PartialParsing" in limitation for limitation in result.limitations)
+
+
+def _raise_timeout(*_args: object, **_kwargs: object) -> None:
+    import subprocess
+
+    raise subprocess.TimeoutExpired(cmd=["semgrep", "--version"], timeout=10)
+
+
+@requires_semgrep
+def test_a_hung_version_probe_is_an_incomplete_evaluation(
+    private_tmp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from l9_ci.providers import SemgrepProvider
+
+    monkeypatch.setattr(SemgrepProvider, "detect_version", _raise_timeout)
+
+    result = evaluate_source("pkg/service.py", KNOWN_BAD, "l9-baseline")
+
+    assert result.complete is False
+    assert result.findings == ()
+    assert [f.failure_type for f in result.failures] == [
+        ProviderFailureType.CONFIGURATION_ERROR
+    ]
+    assert list(private_tmp.iterdir()) == []
+
+
+@requires_semgrep
+def test_a_probe_failing_inside_the_run_is_an_incomplete_evaluation(
+    private_tmp: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from l9_ci.providers import SemgrepProvider
+
+    real = SemgrepProvider.detect_version
+    calls = {"count": 0}
+
+    def first_call_only(self: SemgrepProvider) -> str | None:
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return real(self)
+        _raise_timeout()
+        return None
+
+    monkeypatch.setattr(SemgrepProvider, "detect_version", first_call_only)
+
+    result = evaluate_source("pkg/service.py", KNOWN_BAD, "l9-baseline")
+
+    assert result.complete is False
+    assert [f.failure_type for f in result.failures] == [
+        ProviderFailureType.EXECUTION_ERROR
+    ]
+    assert "TimeoutExpired" in result.failures[0].message
+    assert list(private_tmp.iterdir()) == []

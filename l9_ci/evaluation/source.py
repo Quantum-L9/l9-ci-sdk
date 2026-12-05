@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import json
 import re
 import shutil
 import tempfile
@@ -24,17 +25,20 @@ from typing import Any
 import yaml
 
 from l9_ci.contracts import (
+    ProviderFailureType,
     Coverage,
     CoverageStatus,
     EvidenceRecord,
     Finding,
     ProviderFailure,
 )
+from l9_ci.contracts.subjects import strip_absolute_paths
 from l9_ci.identity import RuleIdentityMap
 from l9_ci.pipeline.runner import execute_and_normalize
 from l9_ci.providers import (
     ProviderExecutionRequest,
     ProviderNormalizationContext,
+    ProviderNormalizationResult,
     SemgrepProvider,
 )
 from l9_ci.rulesets.semgrep import (
@@ -308,27 +312,99 @@ def _run(
     timeout_seconds: int,
     output_size_limit_bytes: int,
 ) -> Any:
-    return execute_and_normalize(
-        provider,
-        request=ProviderExecutionRequest(
-            repository_root=workspace / _TREE,
-            output_path=workspace / report,
-            timeout_seconds=timeout_seconds,
-            output_size_limit_bytes=output_size_limit_bytes,
-            arguments=arguments,
-            targets=(path,),
+    try:
+        return execute_and_normalize(
+            provider,
+            request=ProviderExecutionRequest(
+                repository_root=workspace / _TREE,
+                output_path=workspace / report,
+                timeout_seconds=timeout_seconds,
+                output_size_limit_bytes=output_size_limit_bytes,
+                arguments=arguments,
+                targets=(path,),
+            ),
+            context=ProviderNormalizationContext(
+                snapshot_id=snapshot_id,
+                repository_root=workspace / _TREE,
+                provider_version=provider_version,
+                required=True,
+            ),
+        )
+    except Exception as exc:  # provider process boundary: a probe outside the
+        # runner's own execution guard (validate_configuration re-runs
+        # `semgrep --version`) must become a failure, never escape.
+        return _boundary_failure(provider, provider_version, exc)
+
+
+def _boundary_failure(
+    provider: SemgrepProvider, provider_version: str | None, exc: BaseException
+) -> ProviderNormalizationResult:
+    message = "provider probe raised " + strip_absolute_paths(
+        f"{type(exc).__name__}: {exc}"
+    )
+    failure = ProviderFailure(
+        provider_id=provider.metadata.provider_id,
+        provider_version=provider_version,
+        failure_type=ProviderFailureType.EXECUTION_ERROR,
+        message=message,
+        required=True,
+        fatal=True,
+    )
+    return ProviderNormalizationResult(
+        evidence=(),
+        findings=(),
+        coverage=Coverage(
+            provider_id=provider.metadata.provider_id,
+            status=CoverageStatus.FAILED,
+            files_considered=0,
+            files_analyzed=0,
+            limitations=(message,),
         ),
-        context=ProviderNormalizationContext(
-            snapshot_id=snapshot_id,
-            repository_root=workspace / _TREE,
-            provider_version=provider_version,
-            required=True,
-        ),
+        failures=(failure,),
+        limitations=(message,),
     )
 
 
-def _complete(result: Any) -> bool:
-    return not result.failures and result.coverage.status is CoverageStatus.COMPLETE
+def _report_errors(report: Path) -> tuple[str, ...]:
+    """Semgrep's own error entries for the run, at any level.
+
+    The provider keeps a warn-level entry (a ``PartialParsing`` of the edited
+    file, say) as a limitation with complete coverage, which is right for a
+    repository run. For one document it means the edit was not fully analysed,
+    so the evaluator reads the entries back and refuses to call it complete.
+    """
+    try:
+        document = json.loads(report.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    errors = document.get("errors") if isinstance(document, dict) else None
+    if not isinstance(errors, list):
+        return ()
+    kinds: list[str] = []
+    for error in errors:
+        kind = error.get("type") if isinstance(error, dict) else None
+        if isinstance(kind, list) and kind and isinstance(kind[0], str):
+            kind = kind[0]
+        kinds.append(kind if isinstance(kind, str) and kind else "unknown")
+    return tuple(kinds)
+
+
+def _complete(result: Any, report: Path, label: str) -> tuple[bool, tuple[str, ...]]:
+    errors = _report_errors(report)
+    complete = (
+        not result.failures
+        and result.coverage.status is CoverageStatus.COMPLETE
+        and not errors
+    )
+    notes = (
+        (
+            f"{label}: Semgrep reported {len(errors)} error(s) "
+            f"({', '.join(sorted(set(errors)))}); the edit was not fully analysed",
+        )
+        if errors
+        else ()
+    )
+    return complete, notes
 
 
 def evaluate_source(
@@ -369,7 +445,11 @@ def evaluate_source(
     provider = SemgrepProvider(
         identity_map=RuleIdentityMap.load(default_identity_map_path())
     )
-    provider_version = provider.detect_version()
+    try:
+        provider_version = provider.detect_version()
+    except Exception:  # a hung or unlaunchable `semgrep --version`: the runner
+        # then reports the undetectable version as a configuration failure.
+        provider_version = None
 
     with tempfile.TemporaryDirectory(prefix="l9-source-evaluation-") as directory:
         workspace = Path(directory)
@@ -399,7 +479,10 @@ def evaluate_source(
         findings = list(profile.findings)
         failures = list(profile.failures)
         limitations = list(profile.limitations)
-        complete = _complete(profile)
+        complete, notes = _complete(
+            profile, workspace / _PROFILE_REPORT, f"profile {ruleset}"
+        )
+        limitations.extend(notes)
 
         if pack is not None:
             pack_arguments: list[str] = []
@@ -426,7 +509,13 @@ def evaluate_source(
             )
             failures.extend(pack_result.failures)
             limitations.extend(pack_result.limitations)
-            if not _complete(pack_result):
+            pack_complete, notes = _complete(
+                pack_result,
+                workspace / _PACK_REPORT,
+                f"pack {pack.pack_id}@{pack.pack_version}",
+            )
+            limitations.extend(notes)
+            if not pack_complete:
                 complete = False
                 limitations.append(
                     f"pack {pack.pack_id}@{pack.pack_version}: execution incomplete "
