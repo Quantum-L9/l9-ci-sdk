@@ -155,9 +155,24 @@ def test_b01_the_evaluator_reuses_the_existing_provider_and_sequence() -> None:
     }
     assert "l9_ci.pipeline.runner" in imported
     assert "l9_ci.providers" in imported
-    assert "subprocess" not in imported
     assert "execute_and_normalize(" in source
-    assert "SemgrepProvider(" in source
+    # The one process the module starts itself is the version probe, run with
+    # the private environment; every scan goes through the provider.
+    runs = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "subprocess"
+    ]
+    assert len(runs) == 1
+    argv = runs[0].args[0]
+    assert isinstance(argv, ast.List)
+    assert [ast.unparse(element) for element in argv.elts] == [
+        "executable",
+        "'--version'",
+    ]
 
 
 # --- B02: versioned, exact public surface; argument failures are explicit.
@@ -376,7 +391,7 @@ def _raise_timeout(*_args: object, **_kwargs: object) -> None:
 def test_a_hung_version_probe_is_an_incomplete_evaluation(
     private_tmp: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from l9_ci.providers import SemgrepProvider
+    from l9_ci.evaluation.source import _PrivateSemgrepProvider as SemgrepProvider
 
     monkeypatch.setattr(SemgrepProvider, "detect_version", _raise_timeout)
 
@@ -394,7 +409,7 @@ def test_a_hung_version_probe_is_an_incomplete_evaluation(
 def test_a_probe_failing_inside_the_run_is_an_incomplete_evaluation(
     private_tmp: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from l9_ci.providers import SemgrepProvider
+    from l9_ci.evaluation.source import _PrivateSemgrepProvider as SemgrepProvider
 
     real = SemgrepProvider.detect_version
     calls = {"count": 0}

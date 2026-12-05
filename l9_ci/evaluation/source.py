@@ -14,8 +14,10 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import shutil
+import subprocess
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -86,6 +88,12 @@ _PROVENANCE_KEYS = frozenset(
 # path relative to it, so rule files sit beside the tree and are passed as
 # "../<file>": the check ID is then the bare rule ID on every machine.
 _TREE = "tree"
+# Semgrep writes its settings, log and version cache under HOME (or the XDG
+# directories) and a semgrep-mcp directory under TMPDIR, `--version` included.
+# Every Semgrep process of one evaluation runs with these pointed inside the
+# private tree, so its removal removes everything Semgrep wrote.
+_HOME = "home"
+_PROCESS_TMP = "process-tmp"
 _PROFILE_REPORT = "reports/profile.json"
 _PACK_REPORT = "reports/pack.json"
 
@@ -300,6 +308,59 @@ def _with_pack(
     return dataclasses.replace(record, attributes=attributes)
 
 
+def _private_environment(workspace: Path) -> dict[str, str]:
+    home = workspace / _HOME
+    process_tmp = workspace / _PROCESS_TMP
+    for directory in (home / ".config", home / ".cache", process_tmp):
+        directory.mkdir(parents=True, exist_ok=True)
+    return {
+        "HOME": str(home),
+        "XDG_CONFIG_HOME": str(home / ".config"),
+        "XDG_CACHE_HOME": str(home / ".cache"),
+        "TMPDIR": str(process_tmp),
+        "TEMP": str(process_tmp),
+        "TMP": str(process_tmp),
+        # With a fresh HOME, Semgrep 1.186.0 starts a background update check
+        # that holds the output pipe open, so `--version` never returns to a
+        # captured caller. An editor evaluation needs no update check.
+        "SEMGREP_ENABLE_VERSION_CHECK": "0",
+    }
+
+
+class _PrivateSemgrepProvider(SemgrepProvider):
+    """``SemgrepProvider`` whose version probe also stays in the private tree.
+
+    ``execute`` already takes the private environment through
+    ``ProviderExecutionRequest.environment``. ``detect_version`` takes none, so
+    this override runs the same ``semgrep --version`` probe with it. That keeps
+    the provider and the SPI unchanged; the scan itself is still the provider's.
+    """
+
+    def __init__(
+        self, *, identity_map: RuleIdentityMap, environment: Mapping[str, str]
+    ) -> None:
+        super().__init__(identity_map=identity_map)
+        self._environment = dict(environment)
+
+    def detect_version(self) -> str | None:
+        executable = shutil.which("semgrep")
+        if executable is None:
+            return None
+        environment = {"PATH": os.environ.get("PATH", ""), **self._environment}
+        completed = subprocess.run(
+            [executable, "--version"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=environment,
+        )
+        if completed.returncode != 0:
+            return None
+        version = completed.stdout.strip() or completed.stderr.strip()
+        return version or None
+
+
 def _run(
     provider: SemgrepProvider,
     *,
@@ -311,6 +372,7 @@ def _run(
     provider_version: str | None,
     timeout_seconds: int,
     output_size_limit_bytes: int,
+    environment: Mapping[str, str],
 ) -> Any:
     try:
         return execute_and_normalize(
@@ -322,6 +384,7 @@ def _run(
                 output_size_limit_bytes=output_size_limit_bytes,
                 arguments=arguments,
                 targets=(path,),
+                environment=environment,
             ),
             context=ProviderNormalizationContext(
                 snapshot_id=snapshot_id,
@@ -442,17 +505,20 @@ def evaluate_source(
             normalized_path.encode("utf-8") + b"\x00" + encoded
         ).hexdigest()
     )
-    provider = SemgrepProvider(
-        identity_map=RuleIdentityMap.load(default_identity_map_path())
-    )
-    try:
-        provider_version = provider.detect_version()
-    except Exception:  # a hung or unlaunchable `semgrep --version`: the runner
-        # then reports the undetectable version as a configuration failure.
-        provider_version = None
+    identity_map = RuleIdentityMap.load(default_identity_map_path())
 
     with tempfile.TemporaryDirectory(prefix="l9-source-evaluation-") as directory:
         workspace = Path(directory)
+        environment = _private_environment(workspace)
+        provider = _PrivateSemgrepProvider(
+            identity_map=identity_map, environment=environment
+        )
+        try:
+            provider_version = provider.detect_version()
+        except Exception:  # a hung or unlaunchable `semgrep --version`: the
+            # runner then reports the undetectable version as a configuration
+            # failure.
+            provider_version = None
         document = workspace / _TREE / normalized_path
         document.parent.mkdir(parents=True)
         document.write_bytes(encoded)
@@ -474,6 +540,7 @@ def evaluate_source(
             provider_version=provider_version,
             timeout_seconds=timeout_seconds,
             output_size_limit_bytes=output_size_limit_bytes,
+            environment=environment,
         )
         evidence = list(profile.evidence)
         findings = list(profile.findings)
@@ -500,6 +567,7 @@ def evaluate_source(
                 provider_version=provider_version,
                 timeout_seconds=timeout_seconds,
                 output_size_limit_bytes=output_size_limit_bytes,
+                environment=environment,
             )
             evidence.extend(
                 _with_pack(record, pack, pack.sha256) for record in pack_result.evidence
