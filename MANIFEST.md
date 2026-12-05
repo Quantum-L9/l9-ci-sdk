@@ -191,6 +191,8 @@ Files: 457
 - `l9_ci/contracts/source.py`
 - `l9_ci/contracts/subjects.py`
 - `l9_ci/contracts/version.py`
+- `l9_ci/evaluation/__init__.py`
+- `l9_ci/evaluation/source.py`
 - `l9_ci/execution/__init__.py`
 - `l9_ci/execution/profiles.py`
 - `l9_ci/execution/selection.py`
@@ -339,6 +341,7 @@ Files: 457
 - `tests/contracts/test_model_invariants.py`
 - `tests/contracts/test_sarif_contract.py`
 - `tests/contracts/test_schema_conformance.py`
+- `tests/evaluation/test_evaluate_source.py`
 - `tests/execution/test_profiles.py`
 - `tests/execution/test_selection.py`
 - `tests/fixtures/semgrep/core-semgrep-policy-v4.json`

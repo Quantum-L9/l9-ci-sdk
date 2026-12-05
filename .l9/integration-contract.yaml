@@ -3,7 +3,7 @@ schema: l9.integration-contract/v1
 metadata:
   producer: Quantum-L9/l9-ci-sdk
   consumer: Quantum-L9/l9-ci-core
-  version: 2.0.0
+  version: 2.1.0
   status: authoritative
 
 principle: >-

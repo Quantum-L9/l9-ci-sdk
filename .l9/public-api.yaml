@@ -159,6 +159,13 @@ packages:
     - OutputFormat
     - render_success
   l9_ci.rulesets: []
+  l9_ci.evaluation:
+    - PackRuleset
+    - SOURCE_EVALUATION_PROTOCOL
+    - SOURCE_EVALUATION_SCHEMA_VERSION
+    - SourceEvaluation
+    - SourceEvaluationError
+    - evaluate_source
 compatibility_allowlist:
   l9_ci.integration:
     - SemanticVersion
