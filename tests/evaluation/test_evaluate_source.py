@@ -416,3 +416,41 @@ def test_a_probe_failing_inside_the_run_is_an_incomplete_evaluation(
     ]
     assert "TimeoutExpired" in result.failures[0].message
     assert list(private_tmp.iterdir()) == []
+
+
+# --- Auditor findings (CI-CONSTELLATION v4, lane SDK-EVAL-IMPL, PR #161) ----
+# Added by the independent auditor. The builder must not edit, move or delete
+# the class below; fix the evaluator instead.
+
+
+class TestAuditorFindings:
+    @requires_semgrep
+    def test_nothing_is_written_to_home_or_the_process_temp_dir(
+        self, private_tmp: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """ADR 0026: evaluate_source never writes outside its private tree.
+
+        The Semgrep subprocess inherits HOME and TMPDIR, and Semgrep writes
+        ~/.semgrep/settings.yml, ~/.semgrep/semgrep.log,
+        ~/.cache/semgrep_version and a semgrep-mcp directory under TMPDIR.
+        Each of those is a write outside the private temporary tree.
+        """
+        home = tmp_path / "observed-home"
+        process_tmp = tmp_path / "observed-process-tmp"
+        home.mkdir()
+        process_tmp.mkdir()
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.setenv("TMPDIR", str(process_tmp))
+        monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+        monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+
+        result = evaluate_source("pkg/service.py", KNOWN_BAD, "l9-baseline")
+
+        assert any(f.canonical_rule_id == PACKAGED_CANONICAL for f in result.findings)
+        written = sorted(
+            path.relative_to(tmp_path).as_posix()
+            for root in (home, process_tmp)
+            for path in root.rglob("*")
+        )
+        assert written == []
+        assert list(private_tmp.iterdir()) == []
