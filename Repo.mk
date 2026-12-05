@@ -57,7 +57,7 @@ PYTEST_ARGS ?=
 # The pull-request selection: every test folder. ci.yml runs it through
 # `make repo-test-fast`, so this is the only list. Literal paths, so Core's PR
 # test-expense judge can read it.
-PYTEST_FAST_PATHS := tests/architecture tests/baseline tests/biome tests/capabilities tests/cli tests/commands tests/compatibility tests/contracts tests/execution tests/gates tests/governance tests/identity tests/integration tests/invariants tests/pipeline tests/policy tests/providers tests/repository tests/rulesets tests/signal tests/yaml
+PYTEST_FAST_PATHS := tests/architecture tests/baseline tests/biome tests/capabilities tests/cli tests/commands tests/compatibility tests/contracts tests/evaluation tests/execution tests/gates tests/governance tests/identity tests/integration tests/invariants tests/pipeline tests/policy tests/providers tests/repository tests/rulesets tests/signal tests/yaml
 PUSH_ARGS   ?=
 
 export PYTHONPATH := $(CURDIR)$(if $(PYTHONPATH),:$(PYTHONPATH),)
