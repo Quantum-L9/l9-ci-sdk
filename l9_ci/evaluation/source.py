@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -327,6 +328,26 @@ def _private_environment(workspace: Path) -> dict[str, str]:
     }
 
 
+# Process-local reuse of the detected Semgrep version (SDK-VERSION-CACHE). Two
+# `semgrep --version` processes per evaluation cost about 2.2 s of a 4.3-4.7 s
+# p50. The key is the resolved executable's real path and file identity, so a
+# replaced or upgraded binary is probed again. Only a successful version is
+# kept: an undetectable version is never cached and fails closed as before.
+# Nothing is written to disk and nothing expires by time.
+_VERSION_CACHE_LIMIT = 8
+_version_cache: dict[tuple[str, int, int, int, int], str] = {}
+_version_cache_lock = threading.Lock()
+
+
+def _executable_identity(executable: str) -> tuple[str, int, int, int, int] | None:
+    try:
+        real = os.path.realpath(executable)
+        status = os.stat(real)
+    except OSError:
+        return None
+    return (real, status.st_dev, status.st_ino, status.st_size, status.st_mtime_ns)
+
+
 class _PrivateSemgrepProvider(SemgrepProvider):
     """``SemgrepProvider`` whose version probe also stays in the private tree.
 
@@ -346,6 +367,23 @@ class _PrivateSemgrepProvider(SemgrepProvider):
         executable = shutil.which("semgrep")
         if executable is None:
             return None
+        before = _executable_identity(executable)
+        if before is not None:
+            with _version_cache_lock:
+                cached = _version_cache.get(before)
+            if cached is not None:
+                return cached
+        version = self._probe_version(executable)
+        # Keep the version only if the executable did not change while it ran.
+        if version is not None and before is not None:
+            if _executable_identity(executable) == before:
+                with _version_cache_lock:
+                    if len(_version_cache) >= _VERSION_CACHE_LIMIT:
+                        _version_cache.pop(next(iter(_version_cache)))
+                    _version_cache[before] = version
+        return version
+
+    def _probe_version(self, executable: str) -> str | None:
         environment = {"PATH": os.environ.get("PATH", ""), **self._environment}
         completed = subprocess.run(
             [executable, "--version"],
