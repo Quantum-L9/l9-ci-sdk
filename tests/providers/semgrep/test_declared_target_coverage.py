@@ -316,3 +316,31 @@ def test_the_provider_language_table_matches_the_consumer_rulepack_table() -> No
     from l9_ci.rulesets.semgrep import consumer
 
     assert dict(provider._LANGUAGE_SUFFIXES) == dict(consumer._LANGUAGE_SUFFIXES)
+
+
+# Audit #160 recheck at d0e410da (auditor-2). The run's languages are derived
+# from the files Semgrep did scan, and each path maps to one language (first
+# match), although `.js` is listed for both javascript and typescript. The
+# packaged TypeScript rules declare languages [typescript, javascript], so a
+# TypeScript run analyses `.js`. When every declared `.js` target is dropped
+# while `.ts` files are scanned, the run's languages read {typescript}, `.js`
+# maps to javascript, and the dropped in-language targets are never
+# reconciled: coverage reports COMPLETE. The run's languages must come from
+# what the run was asked to analyse, not from what it happened to scan.
+def test_audit_dropped_js_in_a_typescript_run_is_not_complete() -> None:
+    report = _report()
+    report["paths"] = {"scanned": ["src/app.ts"]}
+    report["results"] = []
+    result = SemgrepProvider().normalize(
+        report,
+        ProviderNormalizationContext(
+            snapshot_id="snapshot-1",
+            repository_root=Path(".").resolve(),
+            provider_version="1.186.0",
+            required=True,
+            declared_targets=("src/app.ts", "src/legacy.js"),
+        ),
+    )
+
+    assert result.coverage.status is CoverageStatus.PARTIAL, result.coverage
+    assert any("src/legacy.js" in item for item in result.coverage.limitations)
