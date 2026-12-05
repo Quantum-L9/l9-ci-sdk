@@ -41,6 +41,7 @@ layers:
       - report import
       - provider normalization
       - provider coverage
+      - declared-target coverage reconciliation (a declared target of the run's languages that was not scanned is never complete coverage)
     may_depend_on: [contracts, identity, repository]
     must_not_depend_on: [artifacts, gates, integration, workflow code]
   identity:

@@ -61,6 +61,31 @@ Entries in the report’s top-level errors array follow Semgrep's own `level`:
   `tests/providers/semgrep/test_provider.py`, including the real captured
   report `tests/fixtures/semgrep/report-timeout-captured.json`.
 
+Declared targets
+
+A run that names its targets (`ProviderExecutionRequest.targets`, which the
+bounded runner hands to normalization as
+`ProviderNormalizationContext.declared_targets`) is reconciled against the
+report's `paths.scanned`. Only targets whose suffix Semgrep maps to a language
+the run was asked to analyse are reconciled
+(`ProviderNormalizationContext.languages`: the pipeline sets it from
+`--language` and the `languages` of the rules in each local `--config`, so a
+TypeScript run is `typescript` and `javascript`; when it is empty, every
+language claiming a scanned file; a suffix two languages share, `.js`, counts
+for both): a required central run declares every tracked
+file, and README, LICENSE, JSON or `.pyfixture` files in a Python run are
+neither considered nor missing (Semgrep maps no language to `.pyfixture`, so it
+leaves such a target out with no error and no `paths.skipped` entry; that is not
+a gap in a Python run, CI-CONSTELLATION v4 T-PROBE R1). A reconciled target that
+is not in `paths.scanned`, such as a declared `.py` file, counts as considered,
+not analyzed; coverage is partial and the limitation names it (`<n> of <m>
+declared target(s) in the run's languages (<languages>) were not scanned by
+Semgrep and have no coverage: <paths>`). A required provider's gate is
+therefore `incomplete`, never `pass`. A run with no named targets is unchanged.
+Witnesses: `tests/providers/semgrep/test_declared_target_coverage.py`,
+including the real captured report
+`tests/fixtures/semgrep/report-declared-target-not-scanned.json`.
+
 Strict mode
 
 Strict mode fails when:

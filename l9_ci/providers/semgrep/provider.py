@@ -486,6 +486,42 @@ class SemgrepProvider:
             findings,
         )
         limitations.extend(coverage_limitations)
+        # A declared target of a language this run analysed, which Semgrep did
+        # not scan, was never analyzed: it counts as considered, not analyzed,
+        # and coverage cannot be COMPLETE without it. A required central run
+        # declares every tracked file, so targets of other languages (README,
+        # LICENSE, JSON in a Python run) are not reconciled; a declared target
+        # is reconciled when its suffix belongs to any language the run was
+        # asked to analyse (context.languages; when unknown, every language
+        # claiming a scanned file), so a suffix two languages share (.js) is
+        # never hidden behind the other one.
+        run_languages = set(context.languages) or {
+            language for path in analyzed_paths for language in _path_languages(path)
+        }
+        run_suffixes = {
+            suffix
+            for language in run_languages
+            for suffix in _LANGUAGE_SUFFIXES.get(language, ())
+        }
+        declared_targets = {
+            path
+            for path in (
+                SourceLocation(target).normalized_path
+                for target in context.declared_targets
+            )
+            if _matches_suffix(path, run_suffixes)
+        }
+        unscanned_targets = sorted(declared_targets - analyzed_paths)
+        considered_paths = set(considered_paths) | declared_targets
+        if unscanned_targets:
+            limitations.append(
+                subject_reason(
+                    f"{len(unscanned_targets)} of {len(declared_targets)} declared "
+                    f"target(s) in the run's languages ({', '.join(sorted(run_languages))}) "
+                    "were not scanned by Semgrep and have no coverage",
+                    unscanned_targets,
+                )
+            )
         incomplete_paths = {path for _, path, _ in incomplete_pairs}
         for rule_id, path, error_type in sorted(incomplete_pairs):
             limitations.append(
@@ -495,12 +531,13 @@ class SemgrepProvider:
         analyzed_paths = set(analyzed_paths) - incomplete_paths
         # Coverage is COMPLETE when the report exposed a verified scanned
         # inventory, no fatal report error occurred and every rule finished
-        # on every file. Other warn-level entries stay limitations (honour
+        # on every file, and every declared target was scanned. Other
+        # warn-level entries stay limitations (honour
         # semgrep level=warn). A rule/file pair that did not finish makes the
         # file not fully analyzed and coverage PARTIAL, so a required
         # provider's gate is INCOMPLETE, never a pass. A zero-finding report
         # with no verified paths.scanned must not present as COMPLETE either.
-        if failures or not coverage_verified or incomplete_pairs:
+        if failures or not coverage_verified or incomplete_pairs or unscanned_targets:
             coverage_status = CoverageStatus.PARTIAL
         else:
             coverage_status = CoverageStatus.COMPLETE
@@ -528,6 +565,47 @@ class SemgrepProvider:
             failures=tuple(failures),
             limitations=tuple(sorted(set(limitations))),
         )
+
+
+# File suffixes Semgrep analyzes for each rule language; the same table as
+# l9_ci.rulesets.semgrep.consumer._LANGUAGE_SUFFIXES (providers may not import
+# rulesets, so tests/providers/semgrep/test_declared_target_coverage.py keeps
+# the two equal). ``dockerfile`` is matched by file name.
+_LANGUAGE_SUFFIXES: Mapping[str, tuple[str, ...]] = {
+    "python": (".py", ".pyi"),
+    "javascript": (".js", ".jsx", ".mjs", ".cjs"),
+    "typescript": (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"),
+    "go": (".go",),
+    "java": (".java",),
+    "yaml": (".yml", ".yaml"),
+    "json": (".json",),
+    "bash": (".sh", ".bash"),
+    "dockerfile": ("dockerfile",),
+}
+
+
+def _matches_suffix(path: str, suffixes: set[str] | tuple[str, ...]) -> bool:
+    """Whether Semgrep's suffix table maps ``path`` through one of ``suffixes``.
+
+    A dotted entry is a file suffix; a bare one (``dockerfile``) a file name.
+    """
+    name = path.rsplit("/", 1)[-1].lower()
+    return any(
+        name.endswith(suffix) if suffix.startswith(".") else name == suffix
+        for suffix in suffixes
+    )
+
+
+def _path_languages(path: str) -> set[str]:
+    """Every language whose Semgrep suffixes map ``path`` (``.js`` is both
+    javascript and typescript). A file Semgrep maps to no language (a README,
+    LICENSE, ``.pyfixture``) has none and is out of every run's language.
+    """
+    return {
+        language
+        for language, suffixes in _LANGUAGE_SUFFIXES.items()
+        if _matches_suffix(path, suffixes)
+    }
 
 
 def _coverage_paths(

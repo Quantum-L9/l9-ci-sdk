@@ -1,6 +1,7 @@
 """Generic bounded provider execution and normalization runner."""
 
 from __future__ import annotations
+from dataclasses import replace
 
 from l9_ci.contracts.subjects import (
     display_path,
@@ -182,8 +183,11 @@ def execute_and_normalize(
                 ),
             ),
         )
+    # The executed request's targets are the declared scope the report must
+    # account for; normalization reconciles them against what was scanned.
+    normalization_context = replace(context, declared_targets=tuple(request.targets))
     try:
-        return provider.normalize(report, context)
+        return provider.normalize(report, normalization_context)
     except Exception as exc:
         return _failed(
             provider,

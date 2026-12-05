@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 457
+Files: 460
 
 ## Contents
 
@@ -364,6 +364,8 @@ Files: 457
 - `tests/fixtures/semgrep/harvest/python_overlap.py`
 - `tests/fixtures/semgrep/malformed.json`
 - `tests/fixtures/semgrep/provenance.yaml`
+- `tests/fixtures/semgrep/report-declared-target-not-scanned.json`
+- `tests/fixtures/semgrep/report-declared-target-not-scanned.provenance.yaml`
 - `tests/fixtures/semgrep/report-error-error.json`
 - `tests/fixtures/semgrep/report-error-warn-parse.json`
 - `tests/fixtures/semgrep/report-error-warn.json`
@@ -430,6 +432,7 @@ Files: 457
 - `tests/policy/test_remediation.py`
 - `tests/providers/__init__.py`
 - `tests/providers/semgrep/__init__.py`
+- `tests/providers/semgrep/test_declared_target_coverage.py`
 - `tests/providers/semgrep/test_determinism.py`
 - `tests/providers/semgrep/test_execution_limits.py`
 - `tests/providers/semgrep/test_failures.py`

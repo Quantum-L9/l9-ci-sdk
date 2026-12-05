@@ -1,0 +1,42 @@
+schema: l9.fixture-provenance/v1
+fixture: report-declared-target-not-scanned.json
+provider_id: semgrep
+verification_status: runtime_captured
+Semgrep_version: "1.186.0"
+capture_timestamp: "2026-12-04T23:45:00Z"
+# Produced to witness R1 of the CI-CONSTELLATION v4 T-PROBE receipt: Semgrep
+# silently drops an explicit target whose suffix it does not recognise. Seven
+# targets were declared; `fixtures/l9-routing.pyfixture` is absent from
+# paths.scanned with no error and no paths.skipped entry.
+#
+# Inputs, from a scratch directory:
+#   fixtures/l9-routing.py, fixtures/l9-routing.pyfixture: this repository's
+#     tests/fixtures/semgrep/rules/python/l9-routing.py and .pyfixture at
+#     6156ce9c (byte copies);
+#   fixtures/routing_pyfixture_copy.py: the .pyfixture bytes under a .py name;
+#   heldout/{decoy_marker,gate_client_ok,ingress_ok,unrelated}.py: short
+#     synthetic files with no routing call (0 findings);
+#   l9-routing.yml: l9_ci/rulesets/semgrep/python/l9-routing.yml at 6156ce9c,
+#     copied into the directory so check_id is the rule's bare `id:`.
+command:
+  - semgrep
+  - scan
+  - --metrics=off
+  - --disable-nosem
+  - --config
+  - l9-routing.yml
+  - --json-output
+  - capture.json
+  - --
+  - fixtures/l9-routing.py
+  - fixtures/l9-routing.pyfixture
+  - fixtures/routing_pyfixture_copy.py
+  - heldout/decoy_marker.py
+  - heldout/gate_client_ok.py
+  - heldout/ingress_ok.py
+  - heldout/unrelated.py
+# Stored with only the version, results, errors and paths keys (the "time"
+# profiling object varies run to run), re-serialized with sorted keys and an
+# indent of 2. sha256 of the stored file:
+output_checksum: "sha256:4101f040e415efab76cabbc91885d582715f88b88dcafcb0ef20eebede6d1641"
+redaction_reviewed_by: "lane SDK-R1-COVERAGE author; no secrets or absolute paths in the report"

@@ -91,6 +91,17 @@ class ProviderNormalizationContext:
     repository_root: Path
     provider_version: str | None
     required: bool
+    # The repository-relative files the run was asked to analyze (the
+    # execution request's ``targets``). Empty means the provider's default
+    # scan root, where no file was named. When set, a provider must not report
+    # coverage COMPLETE unless every one of them was analyzed: a declared
+    # target the provider silently did not scan is missing evidence.
+    declared_targets: tuple[str, ...] = ()
+    # The rule languages the run was asked to analyse (the requested language
+    # and the ``languages`` of the rules it executed). A declared target is
+    # reconciled when its suffix belongs to any of them. Empty means unknown:
+    # the provider then takes every language that claims a scanned file.
+    languages: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
