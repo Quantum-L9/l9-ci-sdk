@@ -1,6 +1,7 @@
 # Consolidated Manifest
 
 Files: 461
+Excluded directories: `memory-bank`
 
 ## Contents
 

@@ -18,6 +18,7 @@ from l9_ci.integration import (
 from l9_ci.repository.git import inspect_git_repository, is_git_repository
 from l9_ci.repository.manifest import (
     DEFAULT_MANIFEST_PATH,
+    _declared_exclusions,
     build_repository_manifest,
 )
 
@@ -418,15 +419,23 @@ def project_repository_metadata_observation(
 
     output = manifest_path if manifest_path.is_absolute() else root / manifest_path
     try:
+        tracked = output.read_text(encoding="utf-8") if output.exists() else None
+        # The committed manifest may declare the exclusions it was generated
+        # with (its header). Those are the repository's own declaration of
+        # scope, so they apply in addition to any the caller passes. A manifest
+        # that declares nothing is judged exactly as before, and a malformed
+        # declaration raises ValueError, which fails the observation below.
+        declared_paths, declared_directories = (
+            _declared_exclusions(tracked) if tracked is not None else ((), ())
+        )
         manifest = build_repository_manifest(
             root,
             manifest_path=output,
             include_untracked=include_untracked,
-            excluded_paths=excluded_paths,
-            excluded_directories=excluded_directories,
+            excluded_paths=(*excluded_paths, *declared_paths),
+            excluded_directories=(*excluded_directories, *declared_directories),
         )
         rendered = manifest.render_markdown()
-        tracked = output.read_text(encoding="utf-8") if output.exists() else None
         reconciled = tracked == rendered
     except (ValueError, OSError):
         # Same narrow families as the sdk-validation projector, and for the

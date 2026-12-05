@@ -347,3 +347,104 @@ class TestOnlyCheckFailuresBecomeFailedObservations:
             repository_root=root, revision=revision, **COMMON
         )
         assert observation["execution"]["status"] == "failed"
+
+
+@pytest.fixture
+def declaring_repository(tmp_path: Path) -> tuple[Path, str]:
+    """The l9-ci-sdk shape: a tracked ``memory-bank/`` its manifest excludes.
+
+    l9-ci-sdk generates MANIFEST.md with ``--exclude-dir memory-bank`` (ci.yml,
+    l9-manifest-reconcile.yml, Repo.mk). A projector called with no exclusions
+    must still judge that manifest by the scope it declares.
+    """
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    (root / "src").mkdir()
+    (root / "src" / "example.py").write_text("x = 1\n", encoding="utf-8")
+    (root / "memory-bank").mkdir()
+    (root / "memory-bank" / "notes.md").write_text("scratch\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "initial")
+
+    from l9_ci.repository.manifest import write_repository_manifest
+
+    write_repository_manifest(
+        root, include_untracked=False, excluded_directories=("memory-bank",)
+    )
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "add the reconciled manifest")
+    return root, _git(root, "rev-parse", "HEAD").strip()
+
+
+def _commit(root: Path, message: str) -> str:
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", message)
+    return _git(root, "rev-parse", "HEAD").strip()
+
+
+class TestDeclaredExclusionsAreHonoured:
+    def test_a_manifest_declaring_its_exclusions_is_passed_without_flags(
+        self, declaring_repository: tuple[Path, str]
+    ) -> None:
+        root, revision = declaring_repository
+        observation = project_repository_metadata_observation(
+            repository_root=root, revision=revision, include_untracked=False, **COMMON
+        )
+        validate_observation(observation)
+        assert observation["execution"]["status"] == "passed"
+
+    def test_a_change_inside_the_declared_directory_is_not_drift(
+        self, declaring_repository: tuple[Path, str]
+    ) -> None:
+        root, _ = declaring_repository
+        (root / "memory-bank" / "more.md").write_text("more\n", encoding="utf-8")
+        revision = _commit(root, "scratch only")
+        observation = project_repository_metadata_observation(
+            repository_root=root, revision=revision, include_untracked=False, **COMMON
+        )
+        assert observation["execution"]["status"] == "passed"
+
+    def test_real_drift_still_fails_under_a_declaration(
+        self, declaring_repository: tuple[Path, str]
+    ) -> None:
+        root, _ = declaring_repository
+        (root / "src" / "added.py").write_text("y = 2\n", encoding="utf-8")
+        revision = _commit(root, "add a file without regenerating")
+        observation = project_repository_metadata_observation(
+            repository_root=root, revision=revision, include_untracked=False, **COMMON
+        )
+        validate_observation(observation)
+        assert observation["execution"]["status"] == "failed"
+
+    def test_a_malformed_declaration_fails_closed(
+        self, declaring_repository: tuple[Path, str]
+    ) -> None:
+        root, _ = declaring_repository
+        manifest = root / "MANIFEST.md"
+        text = manifest.read_text(encoding="utf-8")
+        manifest.write_text(
+            text.replace("`memory-bank`", "`../outside`"), encoding="utf-8"
+        )
+        revision = _commit(root, "tamper with the declaration")
+        observation = project_repository_metadata_observation(
+            repository_root=root, revision=revision, include_untracked=False, **COMMON
+        )
+        assert observation["execution"]["status"] == "failed"
+
+    def test_an_undeclared_manifest_is_still_judged_strictly(
+        self, declaring_repository: tuple[Path, str]
+    ) -> None:
+        """Backward compatibility: strip the declaration and the same tree fails."""
+        root, _ = declaring_repository
+        manifest = root / "MANIFEST.md"
+        lines = manifest.read_text(encoding="utf-8").splitlines(keepends=True)
+        manifest.write_text(
+            "".join(line for line in lines if not line.startswith("Excluded ")),
+            encoding="utf-8",
+        )
+        revision = _commit(root, "drop the declaration")
+        observation = project_repository_metadata_observation(
+            repository_root=root, revision=revision, include_untracked=False, **COMMON
+        )
+        assert observation["execution"]["status"] == "failed"
