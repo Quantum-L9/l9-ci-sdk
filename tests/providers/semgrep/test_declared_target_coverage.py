@@ -275,3 +275,12 @@ def test_audit_out_of_language_targets_keep_coverage_complete() -> None:
         item for item in result.coverage.limitations if "declared target" in item
     ]
     assert _gate_status(result) is not GateStatus.INCOMPLETE
+
+
+def test_the_provider_language_table_matches_the_consumer_rulepack_table() -> None:
+    # Providers may not import rulesets, so the provider keeps its own copy of
+    # Semgrep's language-suffix table; the two must not drift.
+    from l9_ci.providers.semgrep import provider
+    from l9_ci.rulesets.semgrep import consumer
+
+    assert dict(provider._LANGUAGE_SUFFIXES) == dict(consumer._LANGUAGE_SUFFIXES)
