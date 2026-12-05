@@ -486,14 +486,25 @@ class SemgrepProvider:
             findings,
         )
         limitations.extend(coverage_limitations)
-        # A declared target Semgrep did not scan was never analyzed, whatever
-        # the reason: Semgrep 1.186.0 drops an explicit target whose suffix
-        # it does not recognise (e.g. ``.pyfixture``) with no error and no
-        # ``paths.skipped`` entry. It counts as considered, not analyzed, and
-        # coverage cannot be COMPLETE without it.
+        # A declared target of a language this run analysed, which Semgrep did
+        # not scan, was never analyzed: it counts as considered, not analyzed,
+        # and coverage cannot be COMPLETE without it. A required central run
+        # declares every tracked file, so targets of other languages (README,
+        # LICENSE, JSON in a Python run) are not reconciled; a declared target
+        # is reconciled only when its language is one whose files the run
+        # scanned (see _declared_language).
+        run_languages = {
+            language
+            for path in analyzed_paths
+            if (language := _declared_language(path)) is not None
+        }
         declared_targets = {
-            SourceLocation(target).normalized_path
-            for target in context.declared_targets
+            path
+            for path in (
+                SourceLocation(target).normalized_path
+                for target in context.declared_targets
+            )
+            if _declared_language(path) in run_languages
         }
         unscanned_targets = sorted(declared_targets - analyzed_paths)
         considered_paths = set(considered_paths) | declared_targets
@@ -501,7 +512,8 @@ class SemgrepProvider:
             limitations.append(
                 subject_reason(
                     f"{len(unscanned_targets)} of {len(declared_targets)} declared "
-                    "target(s) were not scanned by Semgrep and have no coverage",
+                    f"target(s) in the run's languages ({', '.join(sorted(run_languages))}) "
+                    "were not scanned by Semgrep and have no coverage",
                     unscanned_targets,
                 )
             )
@@ -548,6 +560,48 @@ class SemgrepProvider:
             failures=tuple(failures),
             limitations=tuple(sorted(set(limitations))),
         )
+
+
+# File suffixes Semgrep analyzes for each rule language; the same table as
+# l9_ci.rulesets.semgrep.consumer._LANGUAGE_SUFFIXES (providers may not import
+# rulesets, so tests/providers/semgrep/test_declared_target_coverage.py keeps
+# the two equal). ``dockerfile`` is matched by file name.
+_LANGUAGE_SUFFIXES: Mapping[str, tuple[str, ...]] = {
+    "python": (".py", ".pyi"),
+    "javascript": (".js", ".jsx", ".mjs", ".cjs"),
+    "typescript": (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"),
+    "go": (".go",),
+    "java": (".java",),
+    "yaml": (".yml", ".yaml"),
+    "json": (".json",),
+    "bash": (".sh", ".bash"),
+    "dockerfile": ("dockerfile",),
+}
+
+# Declared-fixture rule: a suffix that holds source of a language but that
+# Semgrep does not map to it. Such a target is of that language for
+# reconciliation, so a run of the language that leaves it unscanned reports
+# the gap instead of COMPLETE (CI-CONSTELLATION v4 T-PROBE R1, ``.pyfixture``).
+_UNMAPPED_SOURCE_SUFFIXES: Mapping[str, str] = {
+    ".pyfixture": "python",
+}
+
+
+def _declared_language(path: str) -> str | None:
+    """The language a repository-relative path belongs to, or None."""
+    name = path.rsplit("/", 1)[-1].lower()
+    for suffix, language in _UNMAPPED_SOURCE_SUFFIXES.items():
+        if name.endswith(suffix):
+            return language
+    for language, suffixes in _LANGUAGE_SUFFIXES.items():
+        for suffix in suffixes:
+            # A dotted entry is a suffix; a bare one ("dockerfile") a file name.
+            matched = (
+                name.endswith(suffix) if suffix.startswith(".") else name == suffix
+            )
+            if matched:
+                return language
+    return None
 
 
 def _coverage_paths(

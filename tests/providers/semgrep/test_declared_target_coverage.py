@@ -113,7 +113,7 @@ def test_a_declared_target_that_was_not_scanned_makes_coverage_partial() -> None
     assert result.coverage.files_analyzed == 6
     named = [item for item in result.coverage.limitations if UNSCANNED in item]
     assert len(named) == 1
-    assert "1 of 7 declared target(s) were not scanned" in named[0]
+    assert "1 of 7 declared target(s) in the run's languages (python)" in named[0]
 
 
 def test_a_required_run_with_an_unscanned_target_does_not_pass() -> None:
