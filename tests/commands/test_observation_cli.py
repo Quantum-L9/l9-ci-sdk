@@ -5,6 +5,8 @@ import sys
 
 import pytest
 
+import l9_ci
+
 import l9_ci.__main__ as main_module
 from l9_ci.artifacts import bundle_bytes
 from l9_ci.contracts import (
@@ -64,7 +66,7 @@ def test_observation_build_cli(monkeypatch, tmp_path) -> None:
     assert code == 0
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert payload["producer"]["id"] == "l9-ci-sdk"
-    assert payload["producer"]["version"] == "2.0.0"
+    assert payload["producer"]["version"] == l9_ci.__version__
     assert payload["check"]["id"] == "l9.tests"
     assert payload["subject"]["revision"]["commit"] == REVISION
 

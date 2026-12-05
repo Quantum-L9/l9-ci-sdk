@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-import l9_ci.evaluation
+import l9_ci
 from l9_ci.contracts import CoverageStatus, ProviderFailureType
 from l9_ci.evaluation import (
     SOURCE_EVALUATION_PROTOCOL,
