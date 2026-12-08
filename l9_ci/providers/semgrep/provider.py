@@ -444,6 +444,24 @@ class SemgrepProvider:
                     limitations=tuple(finding_limitations),
                 )
             )
+        # TOTAL identity loss: the run produced findings, identity resolution
+        # was configured (an identity map is loaded), and none of them bound to
+        # a canonical identity. The run then cannot attribute a single finding,
+        # so coverage is PARTIAL and a required run's gate is INCOMPLETE, never
+        # PASS. A mix of resolved and unresolved findings is not identity loss:
+        # the resolved findings still anchor the run, and suite fixtures rely on
+        # that mix staying COMPLETE.
+        total_identity_loss = (
+            self._identity_map is not None
+            and bool(findings)
+            and not any(finding.canonical_rule_id is not None for finding in findings)
+        )
+        if total_identity_loss:
+            limitations.append(
+                "total identity loss: none of the "
+                f"{len(findings)} finding(s) could be bound to a canonical "
+                "rule identity"
+            )
         # Rule/file pairs Semgrep started but did not finish (a timeout, out of
         # memory, stack overflow). Semgrep reports them at level=warn, and they
         # stay non-fatal, but that rule never evaluated that file: coverage is
@@ -537,7 +555,13 @@ class SemgrepProvider:
         # file not fully analyzed and coverage PARTIAL, so a required
         # provider's gate is INCOMPLETE, never a pass. A zero-finding report
         # with no verified paths.scanned must not present as COMPLETE either.
-        if failures or not coverage_verified or incomplete_pairs or unscanned_targets:
+        if (
+            failures
+            or not coverage_verified
+            or incomplete_pairs
+            or unscanned_targets
+            or total_identity_loss
+        ):
             coverage_status = CoverageStatus.PARTIAL
         else:
             coverage_status = CoverageStatus.COMPLETE

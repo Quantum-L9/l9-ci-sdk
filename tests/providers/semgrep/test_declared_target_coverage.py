@@ -34,6 +34,7 @@ from l9_ci.contracts import (
     SnapshotDescriptor,
 )
 from l9_ci.gates import GateStatus, evaluate_gate
+from l9_ci.identity import RuleIdentityMap
 from l9_ci.pipeline import execute_and_normalize
 from l9_ci.providers import (
     ProviderExecutionRequest,
@@ -106,6 +107,53 @@ def _gate_status(normalization) -> GateStatus:
     return evaluate_gate(bundle).status
 
 
+# Identity resolution is configured (a map is loaded) but maps nothing here: a
+# finding without trusted metadata cannot bind to a canonical identity, so a
+# report whose findings are all like that is TOTAL identity loss.
+_EMPTY_IDENTITY_MAP = RuleIdentityMap.from_dict(
+    {
+        "schema": "l9.identity-map/v1",
+        "metadata": {"provider_id": "semgrep", "version": "1.0.0"},
+        "rules": {},
+    }
+)
+
+# A check_id kept resolved in the mixed identity report.
+_KEPT_RULE = "l9.routing.requests-direct-node-dispatch"
+
+
+def _without_canonical_identity(
+    report: dict[str, Any], *, keep: frozenset[str] = frozenset()
+) -> dict[str, Any]:
+    """The recorded report with trusted canonical identity removed.
+
+    ``keep`` names check_ids whose trusted ``metadata.l9.canonical_rule_id``
+    stays, so the returned report mixes resolved and unresolved findings.
+    """
+    report = copy.deepcopy(report)
+    for result in report["results"]:
+        if result["check_id"] in keep:
+            continue
+        metadata = result["extra"].get("metadata")
+        l9 = metadata.get("l9") if isinstance(metadata, dict) else None
+        if isinstance(l9, dict):
+            l9.pop("canonical_rule_id", None)
+    return report
+
+
+def _normalize_with_identity(report: dict[str, Any]):
+    return SemgrepProvider(identity_map=_EMPTY_IDENTITY_MAP).normalize(
+        report,
+        ProviderNormalizationContext(
+            snapshot_id="snapshot-1",
+            repository_root=Path(".").resolve(),
+            provider_version="1.186.0",
+            required=True,
+            declared_targets=SCANNED,
+        ),
+    )
+
+
 def test_the_fixture_is_the_captured_run() -> None:
     provenance = yaml.safe_load(PROVENANCE.read_text(encoding="utf-8"))
     digest = hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
@@ -153,6 +201,51 @@ def test_every_declared_target_scanned_stays_complete() -> None:
     assert result.coverage.status is CoverageStatus.COMPLETE
     assert result.coverage.files_considered == 6
     assert result.coverage.files_analyzed == 6
+    assert _gate_status(result) is GateStatus.PASS
+
+
+def test_every_finding_unresolved_is_total_identity_loss_and_partial() -> None:
+    # (a) TOTAL identity loss: the run produced findings and none bound to a
+    # canonical identity. Coverage is PARTIAL and the record names the reason.
+    result = _normalize_with_identity(_without_canonical_identity(_report()))
+
+    assert result.findings
+    assert all(finding.canonical_rule_id is None for finding in result.findings)
+    assert result.coverage.status is CoverageStatus.PARTIAL
+    named = [
+        item for item in result.coverage.limitations if "total identity loss" in item
+    ]
+    assert len(named) == 1
+    assert f"none of the {len(result.findings)} finding(s)" in named[0]
+    assert _gate_status(result) is GateStatus.INCOMPLETE
+
+
+def test_a_mix_of_resolved_and_unresolved_findings_stays_complete() -> None:
+    # (c) Some unresolved findings alongside resolved ones is NOT identity
+    # loss: every declared target is scanned, so coverage stays COMPLETE.
+    result = _normalize_with_identity(
+        _without_canonical_identity(_report(), keep=frozenset({_KEPT_RULE}))
+    )
+
+    resolved = {f.canonical_rule_id for f in result.findings if f.canonical_rule_id}
+    unresolved = [f for f in result.findings if f.canonical_rule_id is None]
+    assert resolved and unresolved, "the report must mix resolved and unresolved"
+    assert result.coverage.status is CoverageStatus.COMPLETE
+    assert not [
+        item for item in result.coverage.limitations if "total identity loss" in item
+    ]
+    assert _gate_status(result) is GateStatus.PASS
+
+
+def test_fully_resolved_and_fully_scanned_stays_complete() -> None:
+    # (d) Every finding resolved, every target scanned: coverage is COMPLETE
+    # even with identity resolution configured.
+    result = _normalize_with_identity(_report())
+
+    assert result.findings
+    assert all(finding.canonical_rule_id is not None for finding in result.findings)
+    assert result.coverage.status is CoverageStatus.COMPLETE
+    assert result.coverage.files_analyzed == len(SCANNED)
     assert _gate_status(result) is GateStatus.PASS
 
 
