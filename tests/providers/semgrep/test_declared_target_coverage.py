@@ -70,9 +70,7 @@ DECLARED = (
 DROPPED = "heldout/unrelated.py"
 
 
-def _report(
-    *, drop: str | None = None, unresolved: bool = False
-) -> dict[str, Any]:
+def _report(*, drop: str | None = None, unresolved: bool = False) -> dict[str, Any]:
     report: dict[str, Any] = json.loads(FIXTURE.read_text(encoding="utf-8"))
     if drop is not None or unresolved:
         report = copy.deepcopy(report)
