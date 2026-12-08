@@ -529,15 +529,41 @@ class SemgrepProvider:
                 f"({error_type})"
             )
         analyzed_paths = set(analyzed_paths) - incomplete_paths
+        # A required run whose finding cannot be bound to a canonical identity
+        # has not fully resolved its evidence: coverage is PARTIAL and the
+        # limitation names the unresolved rule(s). An optional/advisory run
+        # keeps such findings visible (INV-004) without changing coverage.
+        unresolved_identity_findings = [
+            finding for finding in findings if finding.canonical_rule_id is None
+        ]
+        unresolved_identity = context.required and bool(unresolved_identity_findings)
+        if unresolved_identity:
+            unresolved_rule_ids = sorted(
+                {finding.provider_rule_id for finding in unresolved_identity_findings}
+            )
+            limitations.append(
+                subject_reason(
+                    f"{len(unresolved_identity_findings)} finding(s) could not be "
+                    "bound to a canonical identity",
+                    unresolved_rule_ids,
+                )
+            )
         # Coverage is COMPLETE when the report exposed a verified scanned
         # inventory, no fatal report error occurred and every rule finished
-        # on every file, and every declared target was scanned. Other
-        # warn-level entries stay limitations (honour
-        # semgrep level=warn). A rule/file pair that did not finish makes the
-        # file not fully analyzed and coverage PARTIAL, so a required
-        # provider's gate is INCOMPLETE, never a pass. A zero-finding report
-        # with no verified paths.scanned must not present as COMPLETE either.
-        if failures or not coverage_verified or incomplete_pairs or unscanned_targets:
+        # on every file, every declared target was scanned, and every finding
+        # was bound to a canonical identity. Other warn-level entries stay
+        # limitations (honour semgrep level=warn). A rule/file pair that did
+        # not finish makes the file not fully analyzed and coverage PARTIAL,
+        # so a required provider's gate is INCOMPLETE, never a pass. A
+        # zero-finding report with no verified paths.scanned must not present
+        # as COMPLETE either.
+        if (
+            failures
+            or not coverage_verified
+            or incomplete_pairs
+            or unscanned_targets
+            or unresolved_identity
+        ):
             coverage_status = CoverageStatus.PARTIAL
         else:
             coverage_status = CoverageStatus.COMPLETE

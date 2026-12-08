@@ -8,6 +8,12 @@ considered nor missing. A declared ``.py`` target that is absent from
 ``paths.scanned`` was never analyzed, so coverage is PARTIAL with a limitation
 naming it, and a required run's gate is INCOMPLETE, never PASS.
 
+The same holds for identity: a required run whose finding cannot be bound to a
+canonical rule identity has not fully resolved its evidence, so coverage is
+PARTIAL with a limitation naming the unresolved rule(s), and the gate is
+INCOMPLETE, never PASS. A run that scanned every declared target and resolved
+every identity stays COMPLETE.
+
 The fixture is a real Semgrep 1.186.0 run with seven declared targets and six
 scanned (the seventh, ``fixtures/l9-routing.pyfixture``, is the T-PROBE R1
 case; see report-declared-target-not-scanned.provenance.yaml). The in-language
@@ -64,21 +70,35 @@ DECLARED = (
 DROPPED = "heldout/unrelated.py"
 
 
-def _report(*, drop: str | None = None) -> dict[str, Any]:
+def _report(
+    *, drop: str | None = None, unresolved: bool = False
+) -> dict[str, Any]:
     report: dict[str, Any] = json.loads(FIXTURE.read_text(encoding="utf-8"))
-    if drop is not None:
+    if drop is not None or unresolved:
         report = copy.deepcopy(report)
-        report["paths"]["scanned"] = [
-            path for path in report["paths"]["scanned"] if path != drop
-        ]
+        if drop is not None:
+            report["paths"]["scanned"] = [
+                path for path in report["paths"]["scanned"] if path != drop
+            ]
+        if unresolved:
+            # Strip the trusted identity every finding carries, so each one
+            # resolves through no map and stays unresolved (INV-004).
+            for result in report["results"]:
+                metadata = result["extra"].get("metadata", {})
+                if isinstance(metadata, dict):
+                    metadata.pop("l9", None)
     return report
 
 
 def _normalize(
-    declared: tuple[str, ...], *, required: bool = True, drop: str | None = None
+    declared: tuple[str, ...],
+    *,
+    required: bool = True,
+    drop: str | None = None,
+    unresolved: bool = False,
 ):
     return SemgrepProvider().normalize(
-        _report(drop=drop),
+        _report(drop=drop, unresolved=unresolved),
         ProviderNormalizationContext(
             snapshot_id="snapshot-1",
             repository_root=Path(".").resolve(),
@@ -154,6 +174,27 @@ def test_every_declared_target_scanned_stays_complete() -> None:
     assert result.coverage.files_considered == 6
     assert result.coverage.files_analyzed == 6
     assert _gate_status(result) is GateStatus.PASS
+
+
+def test_a_required_run_with_only_unresolved_identities_is_partial() -> None:
+    # Every finding in the fixture carries trusted metadata.l9.canonical_rule_id;
+    # stripping it models a run whose findings resolve through no identity map,
+    # so every finding stays unresolved. Coverage is PARTIAL with a limitation
+    # naming the unresolved rules, and the required gate is INCOMPLETE.
+    result = _normalize(SCANNED, unresolved=True)
+
+    assert len(result.findings) == 49
+    assert all(finding.canonical_rule_id is None for finding in result.findings)
+    assert result.coverage.status is CoverageStatus.PARTIAL
+    named = [
+        item
+        for item in result.coverage.limitations
+        if "could not be bound to a canonical identity" in item
+    ]
+    assert len(named) == 1
+    assert "49 finding(s)" in named[0]
+    assert "l9.routing.gateclient-bypass-execute" in named[0]
+    assert _gate_status(result) is GateStatus.INCOMPLETE
 
 
 def test_a_default_scope_run_names_no_targets_and_is_unchanged() -> None:
