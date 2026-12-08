@@ -127,7 +127,9 @@ def test_provider_does_not_invent_canonical_identity() -> None:
 def test_provider_rule_id_is_path_independent() -> None:
     first = _normalize_payload(_prefixed_l9_payload("home.runner.checkout-a"))
     second = _normalize_payload(_prefixed_l9_payload("home.runner.checkout-b"))
-    expected = {"l9_ci.rulesets.semgrep.python.l9.routing.requests-direct-node-dispatch"}
+    expected = {
+        "l9_ci.rulesets.semgrep.python.l9.routing.requests-direct-node-dispatch"
+    }
     assert {finding.provider_rule_id for finding in first.findings} == expected
     assert {finding.provider_rule_id for finding in second.findings} == expected
 
