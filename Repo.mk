@@ -64,7 +64,7 @@ export PYTHONPATH := $(CURDIR)$(if $(PYTHONPATH),:$(PYTHONPATH),)
 
 PC_RUN = $(PRE_COMMIT_BIN) run --all-files
 
-.PHONY: repo-setup repo-validate repo-check repo-test-fast repo-test repo-test-semgrep repo-test-gitleaks \
+.PHONY: repo-setup repo-validate repo-check repo-test-fast repo-test repo-test-semgrep \
 	deps install-hooks doctor bootstrap ensure-toolchain \
 	fmt hooks ensure-clean typecheck yaml-test compile manifest-check \
 	check-full ci push \
@@ -89,9 +89,6 @@ repo-test-fast: ## PR selection (PYTHONPATH=.): every test folder; Semgrep-marke
 
 repo-test-semgrep: ## Every `semgrep`-marked test in the PR selection (ci.yml semgrep step; needs semgrep)
 	$(PYTHON) -m pytest -q -p no:cacheprovider -m semgrep $(PYTEST_FAST_PATHS) $(PYTEST_ARGS)
-
-repo-test-gitleaks: ## Every `gitleaks`-marked test in the PR selection (ci.yml gitleaks step; needs gitleaks)
-	$(PYTHON) -m pytest -q -p no:cacheprovider -m gitleaks $(PYTEST_FAST_PATHS) $(PYTEST_ARGS)
 
 repo-test: ## pytest, the whole suite (PYTHONPATH=.)
 	$(PYTHON) -m pytest -q $(PYTEST_ARGS)

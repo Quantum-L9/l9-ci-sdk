@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import subprocess
 from pathlib import Path
 
@@ -211,16 +210,7 @@ def test_ci_runs_every_gitleaks_marked_test_with_the_binary_required() -> None:
     step = next(s for s in steps if s.get("id") == CI_STEP_ID)
     run = str(step["run"])
     assert "L9_REQUIRE_GITLEAKS=1" in run, run
-    assert "make --no-print-directory repo-test-gitleaks" in run, run
-    recipe = re.search(
-        r"^repo-test-gitleaks:.*\n\t(.+)$",
-        (ROOT / "Repo.mk").read_text(encoding="utf-8"),
-        re.M,
-    )
-    assert recipe, "repo-test-gitleaks recipe not found in Repo.mk"
-    tokens = recipe.group(1).split()
-    assert tokens[tokens.index("-m", tokens.index("pytest")) + 1] == "gitleaks"
-    assert "$(PYTEST_FAST_PATHS)" in tokens, tokens
+    assert "-m gitleaks tests/rulesets" in run, run
     assert "sha256sum -c" in run, run
     assert step["env"]["GITLEAKS_LINUX_X64_SHA256"] == CORE_GITLEAKS_LINUX_X64_SHA256
     evaluator = next(s for s in steps if str(s.get("name", "")).startswith("Evaluate"))
@@ -230,3 +220,15 @@ def test_ci_runs_every_gitleaks_marked_test_with_the_binary_required() -> None:
         if value == f"${{{{ steps.{CI_STEP_ID}.outcome }}}}"
     )
     assert f'"${variable}"' in str(evaluator["run"]), evaluator["run"]
+
+
+def test_every_gitleaks_marked_test_is_inside_the_ci_selection() -> None:
+    """The CI step selects tests/rulesets only; a marked test elsewhere escapes it."""
+    outside = sorted(
+        str(path.relative_to(ROOT))
+        for path in (ROOT / "tests").rglob("*.py")
+        if "requires_gitleaks" in path.read_text(encoding="utf-8")
+        and path.name != "gitleaks_requirement.py"
+        and (ROOT / "tests" / "rulesets") not in path.parents
+    )
+    assert outside == [], outside
