@@ -90,13 +90,13 @@ def credential_values():
     # ruleid: l9.baseline.python.hardcoded-credential
     aws_secret_token = "AKIAIOSFODNN7EXAMPLE"
     # ruleid: l9.baseline.python.hardcoded-credential
-    API_KEY = "Example0Example0Example"
+    API_KEY = "Docs+Example+Key+0001"
     # ruleid: l9.baseline.python.hardcoded-credential
     signing_secret = "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
     # ruleid: l9.baseline.python.hardcoded-credential
     db_password = "Hunter22hunter"
     # ruleid: l9.baseline.python.hardcoded-credential
-    client(api_key="Example0Example0Example")
+    client(api_key="Docs+Example+Key+0002")
     # Codex review on #140: a lowercase, punctuation-bearing Django key.
     # ruleid: l9.baseline.python.hardcoded-credential
     SECRET_KEY = "django-insecure-a1!a1!a1!a1!a1!a1!a1!a1!"
