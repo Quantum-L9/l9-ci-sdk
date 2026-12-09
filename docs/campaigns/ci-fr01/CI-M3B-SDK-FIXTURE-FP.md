@@ -60,8 +60,12 @@ which is reachable from `main`.
    (`l9-ci-core .github/actions/install-consumer-ci/locks/gitleaks-8.24.3.json`, sha256
    `9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c`, equal to upstream
    `gitleaks_8.24.3_checksums.txt`), and runs
-   `L9_REQUIRE_GITLEAKS=1 python -m pytest -q -p no:cacheprovider -m gitleaks tests`: a missing
-   binary fails, and pytest exits 5 if no test carries the marker.
+   `L9_REQUIRE_GITLEAKS=1 make repo-test-gitleaks`, which selects `-m gitleaks` over Repo.mk
+   `PYTEST_FAST_PATHS`, the same bounded list as the pytest step (as `repo-test-semgrep` does for
+   Semgrep). A missing binary fails, and pytest exits 5 if no test carries the marker. A first
+   version selected `-m gitleaks tests`; Core's PR test-expense guard (`tools/pr_expense_guard.py`,
+   check "Analyze (central Core)") judged that an unbounded `FULL_PYTEST`, and the bounded target
+   brings it back to `BOUNDED_FAST`.
    `test_ci_runs_every_gitleaks_marked_test_with_the_binary_required` guards the step, its checksum
    and its evaluator wiring.
 5. `MANIFEST.md` regenerated with the repository generator.
@@ -116,7 +120,15 @@ on PATH beforehand):
 
 ```text
 gitleaks.tar.gz: OK
-3 passed, 1027 deselected
+3 passed, 1028 deselected
+```
+
+Core's expense guard at the CI revision (`a1d6b109`), judged as a push from `main`:
+
+```text
+$ GH_EVENT=push GUARD_BEFORE=ca78c6de… GUARD_WORKSPACE=. python3 pr_expense_guard.py
+BOUNDED_FAST
+selected_suite=bounded:5
 ```
 
 Guard mutation: removing `L9_REQUIRE_GITLEAKS=1` from the step fails
