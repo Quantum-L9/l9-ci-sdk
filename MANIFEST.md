@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 463
+Files: 465
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -131,6 +131,8 @@ Excluded directories: `memory-bank`
 - `docs/architecture/version-negotiation.md`
 - `docs/architecture/yaml-governance.md`
 - `docs/campaigns/ci-core-pec-2026-12/SDK-157C/REPORT.md`
+- `docs/campaigns/ci-core-pec-2026-12/cto-grants.json`
+- `docs/campaigns/ci-fr01/PEC-GRANTS.md`
 - `docs/campaigns/ci-fr01/SDK-166.md`
 - `docs/ci/SDK-PR-COVERAGE.md`
 - `docs/compatibility/README.md`
