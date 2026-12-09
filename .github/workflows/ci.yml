@@ -116,6 +116,37 @@ jobs:
           # prepended, so the job interpreter with the SDK stays first.
           L9_REQUIRE_SEMGREP=1 PATH="$PATH:$RUNNER_TEMP/semgrep/bin" \
             make --no-print-directory repo-test-semgrep
+      - name: gitleaks fixture tests
+        id: gitleaks_fixture_tests
+        continue-on-error: true
+        # Runs every test that needs the real gitleaks executable (marker
+        # `gitleaks`, tests/gitleaks_requirement.py), notably
+        # tests/rulesets/test_gitleaks_fixture_fingerprints.py: a secret newly
+        # committed to the Semgrep fixture must still fail Core's gitleaks
+        # preset (l9-ci-core#427 part 2, CI-FR01 CI-M3B). The pytest step has
+        # no gitleaks binary, so these tests skip there; L9_REQUIRE_GITLEAKS=1
+        # turns a missing binary into a failure here, and pytest exits 5 if no
+        # test carries the marker. The version is read from l9-self-ci.yml's
+        # GITLEAKS_VERSION so the SDK pins gitleaks once; the archive is
+        # verified against Core's binary lock
+        # (l9-ci-core .github/actions/install-consumer-ci/locks/gitleaks-8.24.3.json).
+        env:
+          GITLEAKS_LINUX_X64_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+        run: |
+          set -euo pipefail
+          GITLEAKS_VERSION="$(python - <<'PY'
+          import yaml
+          print(yaml.safe_load(open(".github/workflows/l9-self-ci.yml", encoding="utf-8"))["env"]["GITLEAKS_VERSION"])
+          PY
+          )"
+          test "${GITLEAKS_VERSION}" = "8.24.3"
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_LINUX_X64_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          L9_REQUIRE_GITLEAKS=1 PATH="$PATH:$RUNNER_TEMP/gitleaks" \
+            python -m pytest -q -p no:cacheprovider -m gitleaks tests
       - name: critical gate evaluator 100% branch coverage
         id: gate_evaluator_cov
         continue-on-error: true
@@ -162,6 +193,7 @@ jobs:
           R_PYTEST_COV_FULL: ${{ steps.pytest_cov_full.outcome }}
           R_GATE_EVAL_COV: ${{ steps.gate_evaluator_cov.outcome }}
           R_SEMGREP_FIXTURES: ${{ steps.semgrep_rule_fixtures.outcome }}
+          R_GITLEAKS_FIXTURES: ${{ steps.gitleaks_fixture_tests.outcome }}
           R_GEN_EVIDENCE: ${{ steps.gen_evidence.outcome }}
           R_MANIFEST: ${{ steps.manifest_check.outcome }}
         run: |
@@ -191,6 +223,7 @@ jobs:
           check "pytest + branch coverage" "$R_PYTEST_COV"
           check "pytest + branch coverage (whole suite)" "$R_PYTEST_COV_FULL"
           check "semgrep rule fixtures" "$R_SEMGREP_FIXTURES"
+          check "gitleaks fixture tests" "$R_GITLEAKS_FIXTURES"
           check "critical gate evaluator 100% branch coverage" "$R_GATE_EVAL_COV"
           check "generate commit-bound validation evidence" "$R_GEN_EVIDENCE"
           check "tracked manifest must be current" "$R_MANIFEST"

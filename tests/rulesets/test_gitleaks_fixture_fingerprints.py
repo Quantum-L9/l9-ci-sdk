@@ -35,6 +35,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.gitleaks_requirement import GITLEAKS, requires_gitleaks
 
@@ -51,6 +52,14 @@ MIRROR_SOURCE = {
     "revision": "003b9c13e94810101f8279967ac6285538b75021",
     "sha256": "34b839c639937b5ac2ccb38470eebbc806745e20db05d2d0eefcf498d4098f14",
 }
+
+CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+CI_STEP_ID = "gitleaks_fixture_tests"
+# Core's binary lock for the linux x64 archive (l9-ci-core
+# .github/actions/install-consumer-ci/locks/gitleaks-8.24.3.json).
+CORE_GITLEAKS_LINUX_X64_SHA256 = (
+    "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c"
+)
 
 REVIEWED_COMMIT = "ff0320592c804dcf3bcc714ab50be1e45542cae7"
 REVIEWED_FINGERPRINTS = frozenset(
@@ -191,3 +200,23 @@ def test_new_secret_in_fixture_still_fails_core_gitleaks(
         (f["RuleID"], f["File"], f["StartLine"], f["Commit"]) for f in findings
     ] == [(RULE, FIXTURE_REL, expected_line, commit)]
     assert {f["Fingerprint"] for f in findings}.isdisjoint(REVIEWED_FINGERPRINTS)
+
+
+def test_ci_runs_every_gitleaks_marked_test_with_the_binary_required() -> None:
+    """A gitleaks-marked test that only ever skips in CI is a false green."""
+    steps = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))["jobs"]["validate"][
+        "steps"
+    ]
+    step = next(s for s in steps if s.get("id") == CI_STEP_ID)
+    run = str(step["run"])
+    assert "L9_REQUIRE_GITLEAKS=1" in run, run
+    assert "-m gitleaks" in run, run
+    assert "sha256sum -c" in run, run
+    assert step["env"]["GITLEAKS_LINUX_X64_SHA256"] == CORE_GITLEAKS_LINUX_X64_SHA256
+    evaluator = next(s for s in steps if str(s.get("name", "")).startswith("Evaluate"))
+    variable = next(
+        name
+        for name, value in evaluator["env"].items()
+        if value == f"${{{{ steps.{CI_STEP_ID}.outcome }}}}"
+    )
+    assert f'"${variable}"' in str(evaluator["run"]), evaluator["run"]
