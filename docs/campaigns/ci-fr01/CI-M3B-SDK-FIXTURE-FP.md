@@ -58,13 +58,14 @@ No rule or path allowlist is added anywhere; Core's preset is not edited.
 
 ## Evidence
 
-Full (non-shallow) history of this branch, Core preset copied byte-for-byte from `l9-ci-core`
+Full (non-shallow) history of this branch's HEAD (`--log-opts=HEAD`, so other local refs are not
+scanned), Core preset copied byte-for-byte from `l9-ci-core`
 `main` @ `003b9c13e94810101f8279967ac6285538b75021`, gitleaks 8.24.3.
 
 Before `.gitleaksignore` (fixture already rewritten at HEAD):
 
 ```text
-$ gitleaks detect --source . --config core-gitleaks.toml --no-banner --redact --report-format json --report-path gl.json
+$ gitleaks detect --source . --config .l9/core-gitleaks.toml --no-banner --redact --log-opts=HEAD --report-format json --report-path gl.json
 INF 193 commits scanned.
 WRN leaks found: 2
 ff0320592c804dcf3bcc714ab50be1e45542cae7:tests/fixtures/semgrep/rules/python/l9-baseline-security.py:l9-api-key-assignment:93
@@ -74,8 +75,8 @@ ff0320592c804dcf3bcc714ab50be1e45542cae7:tests/fixtures/semgrep/rules/python/l9-
 With `.gitleaksignore`:
 
 ```text
-$ gitleaks detect --source . --config core-gitleaks.toml --no-banner --redact
-INF 193 commits scanned.
+$ gitleaks detect --source . --config .l9/core-gitleaks.toml --no-banner --redact --log-opts=HEAD
+INF 194 commits scanned.
 INF no leaks found
 ```
 
