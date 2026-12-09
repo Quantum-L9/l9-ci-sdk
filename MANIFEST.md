@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 461
+Files: 463
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -130,6 +130,8 @@ Excluded directories: `memory-bank`
 - `docs/architecture/validation-contract.md`
 - `docs/architecture/version-negotiation.md`
 - `docs/architecture/yaml-governance.md`
+- `docs/campaigns/ci-core-pec-2026-12/cto-grants.json`
+- `docs/campaigns/ci-fr01/PEC-GRANTS.md`
 - `docs/ci/SDK-PR-COVERAGE.md`
 - `docs/compatibility/README.md`
 - `docs/examples/core-semgrep-integration.sh`
