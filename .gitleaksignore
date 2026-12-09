@@ -1,0 +1,10 @@
+# Reviewed gitleaks false positives, recorded by exact fingerprint only.
+# Core's preset (l9-ci-core presets/security/.gitleaks.toml) forbids rule and
+# path allowlists; a reviewed false positive is recorded here instead.
+#
+# l9-ci-core#427 part 2 (CI-FR01 CI-M3B): synthetic Semgrep rule-test fixture
+# values in commit ff032059 (since replaced by '+'-separated placeholders that
+# gitleaks does not match). Auditor verdict naming both fingerprints:
+# https://github.com/Quantum-L9/l9-ci-core/issues/427#issuecomment-7539510570
+ff0320592c804dcf3bcc714ab50be1e45542cae7:tests/fixtures/semgrep/rules/python/l9-baseline-security.py:l9-api-key-assignment:93
+ff0320592c804dcf3bcc714ab50be1e45542cae7:tests/fixtures/semgrep/rules/python/l9-baseline-security.py:l9-api-key-assignment:99
