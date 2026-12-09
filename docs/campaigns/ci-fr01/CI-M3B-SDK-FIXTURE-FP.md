@@ -60,12 +60,13 @@ which is reachable from `main`.
    (`l9-ci-core .github/actions/install-consumer-ci/locks/gitleaks-8.24.3.json`, sha256
    `9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c`, equal to upstream
    `gitleaks_8.24.3_checksums.txt`), and runs
-   `L9_REQUIRE_GITLEAKS=1 make repo-test-gitleaks`, which selects `-m gitleaks` over Repo.mk
-   `PYTEST_FAST_PATHS`, the same bounded list as the pytest step (as `repo-test-semgrep` does for
-   Semgrep). A missing binary fails, and pytest exits 5 if no test carries the marker. A first
-   version selected `-m gitleaks tests`; Core's PR test-expense guard (`tools/pr_expense_guard.py`,
-   check "Analyze (central Core)") judged that an unbounded `FULL_PYTEST`, and the bounded target
-   brings it back to `BOUNDED_FAST`.
+   `L9_REQUIRE_GITLEAKS=1 python -m pytest -q -p no:cacheprovider -m gitleaks tests/rulesets`. A
+   missing binary fails, and pytest exits 5 if no test carries the marker. A first version selected
+   `-m gitleaks tests`; Core's PR test-expense guard (`tools/pr_expense_guard.py`, check "Analyze
+   (central Core)") judged that an unbounded `FULL_PYTEST`. A `Repo.mk` target was then refused by
+   the ADR-0052 footprint check as outside this PR's file scope, so the step names the bounded
+   directory itself, and `test_every_gitleaks_marked_test_is_inside_the_ci_selection` fails on any
+   `requires_gitleaks` test outside `tests/rulesets`.
    `test_ci_runs_every_gitleaks_marked_test_with_the_binary_required` guards the step, its checksum
    and its evaluator wiring.
 5. `MANIFEST.md` regenerated with the repository generator.
@@ -109,18 +110,18 @@ Regression test (gitleaks 8.24.3 on PATH):
 
 ```text
 $ PYTHONPATH=. python -m pytest -q tests/rulesets/test_gitleaks_fixture_fingerprints.py
-7 passed
+8 passed
 ```
 
-Without gitleaks on PATH: `4 passed, 3 skipped`; with `L9_REQUIRE_GITLEAKS=1` and no gitleaks:
-`3 failed, 4 passed` (a missing binary is a failure, not a skip).
+Without gitleaks on PATH: `5 passed, 3 skipped`; with `L9_REQUIRE_GITLEAKS=1` and no gitleaks:
+`3 failed, 5 passed` (a missing binary is a failure, not a skip).
 
 CI step, run locally by extracting its `run:` block from `ci.yml` (fresh `RUNNER_TEMP`, no gitleaks
 on PATH beforehand):
 
 ```text
 gitleaks.tar.gz: OK
-3 passed, 1028 deselected
+3 passed, 230 deselected
 ```
 
 Core's expense guard at the CI revision (`a1d6b109`), judged as a push from `main`:
@@ -129,6 +130,7 @@ Core's expense guard at the CI revision (`a1d6b109`), judged as a push from `mai
 $ GH_EVENT=push GUARD_BEFORE=ca78c6de… GUARD_WORKSPACE=. python3 pr_expense_guard.py
 BOUNDED_FAST
 selected_suite=bounded:5
+BOUNDED tests/rulesets
 ```
 
 Guard mutation: removing `L9_REQUIRE_GITLEAKS=1` from the step fails
@@ -136,7 +138,7 @@ Guard mutation: removing `L9_REQUIRE_GITLEAKS=1` from the step fails
 
 Mutation check: with lines 93/99 put back to their old placeholder values, the test fails
 (`test_fixture_as_committed_scans_clean` and both `test_new_secret_in_fixture_still_fails_core_gitleaks`
-cases: `3 failed, 4 passed`).
+cases: `3 failed, 5 passed`).
 
 ## Decisions
 
