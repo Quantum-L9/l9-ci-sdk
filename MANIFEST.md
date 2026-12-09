@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 461
+Files: 464
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -130,6 +130,9 @@ Excluded directories: `memory-bank`
 - `docs/architecture/validation-contract.md`
 - `docs/architecture/version-negotiation.md`
 - `docs/architecture/yaml-governance.md`
+- `docs/campaigns/ci-constellation-v4/SDK-REL-2/RELEASE_NOTES_v2.1.0.md`
+- `docs/campaigns/ci-constellation-v4/SDK-REL-2/SPEC.md`
+- `docs/campaigns/ci-constellation-v4/SDK-REL-2/l9_ci-2.1.0.cdx.json`
 - `docs/ci/SDK-PR-COVERAGE.md`
 - `docs/compatibility/README.md`
 - `docs/examples/core-semgrep-integration.sh`
