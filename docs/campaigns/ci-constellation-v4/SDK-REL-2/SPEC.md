@@ -34,12 +34,14 @@ the files of open PRs #165/#166 (FW-D10).
 |---|---|
 | RC SHA | `342f80b547eb228b394cb70464d34ac0897ec2bc` |
 | RC commit time | `2026-12-07T15:18:19+00:00` (`SOURCE_DATE_EPOCH=1796656699`) |
-| RC is live `main` at qualification | yes — `git fetch origin main && git rev-parse origin/main` → `342f80b547eb228b394cb70464d34ac0897ec2bc` (2026-12-09); main has not moved since launch |
+| RC pinning | pinned at `342f80b` by master CTO decision (2026-12-09); it was also the live `main` head at qualification (`git rev-parse origin/main` → `342f80b547eb228b394cb70464d34ac0897ec2bc`) |
 | SDK-154 (`6156ce9cbe70d92eba8a540599f964593925e387`) ancestor of RC | yes — `git merge-base --is-ancestor 6156ce9c 342f80b` exit 0 |
 | `v1.0.0` (`f546f122d33601ea5a4b2592e3482c5c39eddd82`) ancestor of RC | yes — `git merge-base --is-ancestor f546f122 342f80b` exit 0 |
 
-If `main` moves before the tag is cut, this qualification is no longer current
-for the new head (L9-COORD-001): requalify at the new head.
+The RC is pinned at `342f80b` by master CTO decision: `v2.1.0` is tagged at this
+SHA, without later changes on `main` (R6 excluded), and is not requalified if
+`main` moves. The qualification and digests below are bound to `342f80b` only
+(L9-COORD-001); they say nothing about any later `main` head.
 
 ## Acceptance 1 — CI on the RC
 
@@ -223,7 +225,8 @@ digests, so that is a schema change in Assurance, not a value change.
 
 ## Decisions
 
-- **RC = live `main` `342f80b`**, unchanged since launch.
+- **RC pinned at `342f80b` by master CTO decision**, not tracking `main`; R6
+  is out of this release.
 - **Builds use `--no-isolation` with pinned hatchling 1.33.0** so the recipe is
   reproducible beyond the day it ran; the isolated build was run as well and
   matched.
