@@ -273,3 +273,47 @@ async def l8_real_dispatch_still_fires(packet):
 # A peer URL literal assigned to a module constant (in a test file or not).
 # ruleid: l9.routing.hardcoded-peer-node-url
 PEER_GATE_URL = "http://gate:8000"
+
+
+# SDK-R6-PRECISION (T-PROBE D23 finding R6): a peer URL quoted INSIDE prose --
+# message, description or docstring text -- configures and routes nothing, so
+# AST-ROUTING-003 stays quiet on it. The literal is prose because its content
+# is not a URL alone: it has text before or after the URL.
+def r6_prose_mentions_peer_url():
+    """Never call http://peer:8000/v1/execute directly; route through Gate."""
+    # ok: l9.routing.hardcoded-peer-node-url
+    raise RuntimeError("requests.post('http://peer:8000/v1/execute') bypasses Gate")
+
+
+# ok: l9.routing.hardcoded-peer-node-url
+R6_DESCRIPTION = "Never dial https://ceg.internal or http://gate:8000 directly."
+
+
+def r6_prose_call_argument(log):
+    # ok: l9.routing.hardcoded-peer-node-url
+    log.warning("refusing raw dispatch to http://node:8000, use GateClient")
+
+
+# SDK-R6-PRECISION recall: a literal whose WHOLE content is the URL (path and
+# query included) is still reported wherever it appears.
+def r6_url_valued_literals_still_fire(client, path, payload):
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    routes = {"gate": "http://gate:8000/v1/packets"}
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    configure(base_url="https://ceg.internal")
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    register("http://enrichment-engine:8000/api/v1/health?full=1")
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    target = "http://node:8000" + path
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    other = f"http://node:8000/{path}"
+    # ruleid: l9.routing.hardcoded-peer-node-url
+    client.get("http://peer:8000/v1/status", params=payload)
+    return routes, target, other
+
+
+# ruleid: l9.routing.hardcoded-peer-node-url
+R6_PEER_INTERNAL_URL = "https://gate.internal/v1/packets"
+# A comma-joined peer list is configuration, not prose.
+# ruleid: l9.routing.hardcoded-peer-node-url
+R6_PEER_LIST = "http://gate:8000,http://ceg:8000"
