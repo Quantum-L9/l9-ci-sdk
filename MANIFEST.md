@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 461
+Files: 474
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -39,9 +39,11 @@ Excluded directories: `memory-bank`
 - `.github/workflows/publish.yml`
 - `.github/zizmor.yml`
 - `.gitignore`
+- `.gitleaksignore`
 - `.l9/architecture.yaml`
 - `.l9/audit-findings.md`
 - `.l9/compatibility.yaml`
+- `.l9/core-gitleaks.toml`
 - `.l9/core-toolchain-lock.json`
 - `.l9/integration-contract.yaml`
 - `.l9/ownership.yaml`
@@ -130,6 +132,15 @@ Excluded directories: `memory-bank`
 - `docs/architecture/validation-contract.md`
 - `docs/architecture/version-negotiation.md`
 - `docs/architecture/yaml-governance.md`
+- `docs/campaigns/ci-constellation-v4/SDK-REL-2/RELEASE_NOTES_v2.1.0.md`
+- `docs/campaigns/ci-constellation-v4/SDK-REL-2/SPEC.md`
+- `docs/campaigns/ci-constellation-v4/SDK-REL-2/l9_ci-2.1.0.cdx.json`
+- `docs/campaigns/ci-core-pec-2026-12/SDK-156/REPORT.md`
+- `docs/campaigns/ci-core-pec-2026-12/SDK-157C/REPORT.md`
+- `docs/campaigns/ci-core-pec-2026-12/cto-grants.json`
+- `docs/campaigns/ci-fr01/CI-M3B-SDK-FIXTURE-FP.md`
+- `docs/campaigns/ci-fr01/PEC-GRANTS.md`
+- `docs/campaigns/ci-fr01/SDK-166.md`
 - `docs/ci/SDK-PR-COVERAGE.md`
 - `docs/compatibility/README.md`
 - `docs/examples/core-semgrep-integration.sh`
@@ -406,6 +417,7 @@ Excluded directories: `memory-bank`
 - `tests/gates/test_evaluator.py`
 - `tests/gates/test_gate_result_schema.py`
 - `tests/gates/test_reason_subjects.py`
+- `tests/gitleaks_requirement.py`
 - `tests/governance/test_governance_layer.py`
 - `tests/governance/test_governance_schemas.py`
 - `tests/identity/test_diagnostics.py`
@@ -449,6 +461,7 @@ Excluded directories: `memory-bank`
 - `tests/repository/test_manifest.py`
 - `tests/repository/test_pr_test_coverage.py`
 - `tests/repository/test_snapshot.py`
+- `tests/rulesets/test_gitleaks_fixture_fingerprints.py`
 - `tests/rulesets/test_harvest_ledger.py`
 - `tests/rulesets/test_packaged_rule_metadata_shape.py`
 - `tests/rulesets/test_packaging.py`

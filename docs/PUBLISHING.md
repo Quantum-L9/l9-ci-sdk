@@ -23,15 +23,17 @@ how it is installed and how releases are published.
 - **Runtime deps (exact pins; mirror `requirements.txt`):**
   `jsonschema==4.26.0`, `referencing==0.37.0`, `PyYAML==6.0.3`
 - **Current version (`pyproject.toml` / `l9_ci.__version__` /
-  `.l9/integration-contract.yaml`):** `1.0.0`
-- **PyPI:** https://pypi.org/project/l9-ci/ (`1.0.0` published 2026-07-31)
+  `.l9/integration-contract.yaml`):** `2.1.0`
+- **PyPI:** https://pypi.org/project/l9-ci/ (`1.0.0` published 2026-07-31;
+  `2.1.0` is a qualified release candidate, not yet tagged or published —
+  see `docs/campaigns/ci-constellation-v4/SDK-REL-2/SPEC.md`)
 
 ## Install paths
 
 ### Index install (preferred for humans / local smoke)
 
 ```bash
-python -m pip install "l9-ci==1.0.0"
+python -m pip install "l9-ci==2.1.0"   # once v2.1.0 is published; 1.0.0 until then
 l9-ci providers list
 ```
 
@@ -117,6 +119,8 @@ tag dry-run.
 
 - Annotated tag **`v1.0.0`** released; GitHub Release:
   https://github.com/Quantum-L9/l9-ci-sdk/releases/tag/v1.0.0
+- `2.0.0` was declared on `main` but never tagged or published; the next
+  release after `v1.0.0` is `v2.1.0`.
 - Older tag `v0.1.0` predates current remediations — do not use as an install
   pin for current `main`.
 - Future releases: bump version triad → tag `vX.Y.Z` matching
