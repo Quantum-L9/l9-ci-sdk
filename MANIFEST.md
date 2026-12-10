@@ -136,6 +136,7 @@ Excluded directories: `memory-bank`
 - `docs/campaigns/ci-constellation-v4/SDK-REL-2/RELEASE_NOTES_v2.1.0.md`
 - `docs/campaigns/ci-constellation-v4/SDK-REL-2/SPEC.md`
 - `docs/campaigns/ci-constellation-v4/SDK-REL-2/l9_ci-2.1.0.cdx.json`
+- `docs/campaigns/ci-core-pec-2026-12/SDK-156/REPORT.md`
 - `docs/campaigns/ci-core-pec-2026-12/SDK-157C/REPORT.md`
 - `docs/campaigns/ci-core-pec-2026-12/cto-grants.json`
 - `docs/campaigns/ci-fr01/CI-M3B-SDK-FIXTURE-FP.md`
