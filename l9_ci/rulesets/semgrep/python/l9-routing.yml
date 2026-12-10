@@ -349,6 +349,21 @@ rules:
     # left-hand expression (a call argument there) is still reported by the
     # second branch, and `!=`, a module constant, a dict value, a keyword
     # argument or an HTTP call argument are reported as before.
+    #
+    # SDK-R6-PRECISION (T-PROBE D23 finding R6): nor when the URL is quoted
+    # INSIDE a prose string literal -- message, description or docstring text
+    # such as "requests.post('http://peer:8000/v1/execute') bypasses Gate".
+    # That text mentions a URL; it configures and routes nothing. A plain
+    # string literal is prose when its content is not the URL alone: anything
+    # other than optional surrounding whitespace before the scheme, or any
+    # whitespace, quote or parenthesis after it. A literal whose whole
+    # content is the URL (path and query included) is still reported wherever
+    # it appears: a module constant, a dict value, a keyword argument, a call
+    # argument, an HTTP call argument, the left operand of a concatenation. An
+    # f-string is not a plain literal and is not excluded, so
+    # f"http://node:8000/{path}" is reported as before (and so is a prose
+    # f-string: recall over precision there). Narrowed by code shape, never by
+    # path. A URL in a `#` comment is not a string literal and is unchanged.
     pattern-either:
       - patterns:
           - pattern-regex: 'http://[a-z0-9-]+:8000|https://[a-z0-9-]+\.internal'
@@ -357,6 +372,8 @@ rules:
           - pattern-not-inside: monkeypatch.setenv(...)
           - pattern-not-inside: monkeypatch.setattr(...)
           - pattern-not-inside: assert $X == "..."
+          # R6: a plain literal that is NOT exactly one URL is prose.
+          - pattern-not-inside: '"=~/^(?!\s*(?:http://[a-z0-9-]+:8000|https://[a-z0-9-]+\.internal)[^\s\x22\x27()]*\s*$)/"'
       - patterns:
           - pattern: assert $X == "..."
           - focus-metavariable: $X
