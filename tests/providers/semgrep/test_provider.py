@@ -9,6 +9,7 @@ from l9_ci.contracts import (
     SnapshotDescriptor,
 )
 from l9_ci.gates import GateStatus, evaluate_gate
+from l9_ci.identity import RuleIdentityMap
 from l9_ci.providers import (
     ProviderExecutionRequest,
     ProviderNormalizationContext,
@@ -33,6 +34,42 @@ def _normalize(fixture_name: str, *, required: bool):
             required=required,
         ),
     )
+
+
+def _normalize_payload(report: dict, *, identity_map: RuleIdentityMap | None = None):
+    provider = SemgrepProvider(identity_map=identity_map)
+    return provider.normalize(
+        report,
+        ProviderNormalizationContext(
+            snapshot_id="snapshot-1",
+            repository_root=Path(".").resolve(),
+            provider_version="fixture-version",
+            required=False,
+        ),
+    )
+
+
+def _prefixed_l9_payload(root: str) -> dict:
+    """One recorded L9 routing result whose check_id carries ``root`` as the
+    absolute config-path prefix Semgrep renders for the packaged ruleset."""
+    report = json.loads(
+        (FIXTURE_ROOT / "report-declared-target-not-scanned.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    result = report["results"][0]
+    return {
+        **report,
+        "results": [
+            {
+                **result,
+                "check_id": (
+                    f"{root}.l9_ci.rulesets.semgrep.python."
+                    "l9.routing.requests-direct-node-dispatch"
+                ),
+            }
+        ],
+    }
 
 
 def _gate_status_for_required(normalization) -> GateStatus:
@@ -85,6 +122,58 @@ def test_provider_does_not_invent_canonical_identity() -> None:
         "unresolved" in finding.attributes["identity_resolution_status"]
         for finding in result.findings
     )
+
+
+def test_provider_rule_id_is_path_independent() -> None:
+    first = _normalize_payload(_prefixed_l9_payload("home.runner.checkout-a"))
+    second = _normalize_payload(_prefixed_l9_payload("home.runner.checkout-b"))
+    expected = {
+        "l9_ci.rulesets.semgrep.python.l9.routing.requests-direct-node-dispatch"
+    }
+    assert {finding.provider_rule_id for finding in first.findings} == expected
+    assert {finding.provider_rule_id for finding in second.findings} == expected
+
+
+def test_provider_rule_id_without_path_prefix_is_unchanged() -> None:
+    registry = _normalize_payload(json.loads(FIXTURE.read_text(encoding="utf-8")))
+    assert {finding.provider_rule_id for finding in registry.findings} == {
+        "python.lang.security.audit.exec-used.exec-used",
+        "python.lang.correctness.useless-comparison.useless-comparison",
+    }
+    l9_report = json.loads(
+        (FIXTURE_ROOT / "report-declared-target-not-scanned.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    l9 = _normalize_payload({**l9_report, "results": [l9_report["results"][0]]})
+    assert {finding.provider_rule_id for finding in l9.findings} == {
+        "l9.routing.requests-direct-node-dispatch"
+    }
+
+
+def test_provider_rule_id_prefix_preserves_canonical_identity() -> None:
+    result = _normalize_payload(_prefixed_l9_payload("home.runner.checkout-a"))
+    (finding,) = result.findings
+    assert finding.canonical_rule_id == "AST-ROUTING-001"
+    assert finding.attributes["identity_resolution_status"] == "trusted_metadata"
+
+
+def test_provider_rule_id_identity_map_resolution_is_unchanged() -> None:
+    identity_map = RuleIdentityMap(
+        provider_id="semgrep",
+        version="1.0.0",
+        rules={
+            "python.lang.security.audit.exec-used.exec-used": "L9-PYTHON-EXEC-EVAL-USE",
+        },
+    )
+    result = _normalize_payload(
+        json.loads(FIXTURE.read_text(encoding="utf-8")),
+        identity_map=identity_map,
+    )
+    by_id = {finding.provider_rule_id: finding for finding in result.findings}
+    resolved = by_id["python.lang.security.audit.exec-used.exec-used"]
+    assert resolved.canonical_rule_id == "L9-PYTHON-EXEC-EVAL-USE"
+    assert resolved.attributes["identity_resolution_status"] == "explicit_mapping"
 
 
 def test_provider_normalizes_severity() -> None:

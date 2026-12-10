@@ -55,6 +55,31 @@ _SEVERITY_MAP: dict[str, Severity] = {
     "LOW": Severity.LOW,
 }
 
+# Semgrep prefixes the check_id of a rule loaded from a local config with the
+# config's location (the ``--config`` path, dotted). For the SDK-packaged
+# ruleset that prefix is the SDK's own checkout/install location, so the same
+# rule reports a different check_id at every absolute path. The packaged
+# ruleset path is the one stable suffix that must survive: strip everything
+# before it so the id is identical across checkouts. Any other check_id (a
+# registry rule, a consumer rule, or a bare rule id) has no marker and is
+# returned unchanged.
+_PACKAGED_RULESET_ID_MARKER = "l9_ci.rulesets.semgrep."
+
+
+def _normalize_provider_rule_id(check_id: str) -> str:
+    """Return ``check_id`` with a location-dependent config-path prefix removed.
+
+    ``l9-ci semgrep run`` passes the packaged ruleset directory as an absolute
+    ``--config`` path, so Semgrep renders the rule id as
+    ``<checkout>...l9_ci.rulesets.semgrep.<language>.<rule>``. Keep only the
+    stable ``l9_ci.rulesets.semgrep.`` suffix; a check_id without that marker
+    is returned unchanged.
+    """
+    index = check_id.rfind(_PACKAGED_RULESET_ID_MARKER)
+    if index == -1:
+        return check_id
+    return check_id[index:]
+
 
 class SemgrepProvider:
     """Semgrep Community Edition JSON adapter."""
@@ -350,7 +375,7 @@ class SemgrepProvider:
         results = report.get("results", [])
         for result in results:
             assert isinstance(result, Mapping)
-            provider_rule_id = str(result["check_id"])
+            provider_rule_id = _normalize_provider_rule_id(str(result["check_id"]))
             extra = result["extra"]
             assert isinstance(extra, Mapping)
             message = str(extra["message"])
