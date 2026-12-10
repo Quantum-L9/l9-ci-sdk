@@ -37,6 +37,7 @@ testpaths = ["tests"]
 norecursedirs = ["memory-bank", ".git", ".venv", "venv", "node_modules"]
 markers = [
     "semgrep: runs the real Semgrep executable; selected by the ci.yml Semgrep step (tests/semgrep_requirement.py)",
+    "gitleaks: runs the real gitleaks executable (tests/gitleaks_requirement.py)",
 ]
 
 [tool.hatch.build.targets.wheel]
