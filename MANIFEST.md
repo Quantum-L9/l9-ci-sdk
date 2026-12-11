@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 478
+Files: 480
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -144,6 +144,7 @@ Excluded directories: `memory-bank`
 - `docs/campaigns/ci-fr01/SDK-166.md`
 - `docs/campaigns/rem-ci-meta-topo/lanes/R-SDK-158.md`
 - `docs/campaigns/rem-ci-meta-topo/lanes/R-SDK-F4.md`
+- `docs/campaigns/rem-ci-meta-topo/lanes/R-SDK-RUNTIME-PIN-RANGES.md`
 - `docs/ci/SDK-PR-COVERAGE.md`
 - `docs/compatibility/README.md`
 - `docs/examples/core-semgrep-integration.sh`
@@ -322,6 +323,7 @@ Excluded directories: `memory-bank`
 - `tests/architecture/test_l9_wiring.py`
 - `tests/architecture/test_manifest_reconcile_workflow.py`
 - `tests/architecture/test_public_api.py`
+- `tests/architecture/test_runtime_dependency_ranges.py`
 - `tests/architecture/test_schema_inventory.py`
 - `tests/architecture/test_toolchain_pin_alignment.py`
 - `tests/architecture/test_version_alignment.py`
