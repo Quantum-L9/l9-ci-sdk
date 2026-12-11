@@ -15,7 +15,7 @@
 # type: ignore
 import httpx
 import requests
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from l9_core.routes import EXECUTE_URL
 
 application = FastAPI()
@@ -46,6 +46,50 @@ async def execute_any(request):
 
 # ok: l9.routing.gateclient-bypass-execute
 application.add_api_route("/v1/execute", execute, methods=["POST"])
+
+
+# Constellation.Gate 1.2.1 api/main.py (release run 48889878705): Gate's own
+# ingress, declared inside an app factory. SDK bc678190 (before the ingress
+# exclusion) reported the decorator line; it sends nothing.
+def create_app():
+    app = FastAPI()
+
+    # ok: l9.routing.gateclient-bypass-execute
+    @app.post("/v1/execute")
+    async def gate_execute(request):
+        body = await request.json()
+        with gate_root_trace_context():
+            packet = await service.execute(body)
+        return packet
+
+    return app
+
+
+router = APIRouter()
+
+
+# An APIRouter declaration is the same receiving side.
+# ok: l9.routing.gateclient-bypass-execute
+@router.post("/v1/execute")
+async def routed_execute(request):
+    return {}
+
+
+# ok: l9.routing.gateclient-bypass-execute
+router.add_api_route("/execute", routed_execute, methods=["POST"])
+
+
+# Precision cuts one way only: a client call to /execute made from inside a
+# factory-declared handler is still outbound dispatch.
+def create_forwarding_app(client):
+    app = FastAPI()
+
+    @app.post("/v1/forward")
+    async def forward(request):
+        # ruleid: l9.routing.gateclient-bypass-execute
+        return await client.post("/v1/execute", json={})
+
+    return app
 
 
 # CEG chassis/node_app.py: comparing the INBOUND path against the constant.
