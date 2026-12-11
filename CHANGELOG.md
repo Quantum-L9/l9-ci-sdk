@@ -1,0 +1,79 @@
+# Changelog
+
+All notable changes to the `l9-ci` SDK. Versions follow SemVer. The version
+authority is `[project].version` in `pyproject.toml`. Each released version has
+a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
+(`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
+takes the GitHub Release notes from that section.
+
+## 2.1.0 - 2026-12-11
+
+`2.0.0` was declared on `main` but never tagged or published. `2.1.0` is the
+first release after `v1.0.0`, so this section covers both the 2.0.0 major and
+the 2.1.0 minor. The full qualified notes, with every first-parent change up to
+the qualified candidate `342f80b`, are in
+`docs/campaigns/ci-constellation-v4/SDK-REL-2/RELEASE_NOTES_v2.1.0.md`.
+
+### Breaking changes
+
+- **Observation-first v2.** The SDK builds and validates `l9.observation/v1`
+  documents (`l9_ci.integration.build_observation`, `validate_observation`,
+  `project_mandatory_findings_observation`; CLI
+  `l9-ci observation build|project-mandatory-findings`). Every observation
+  carries `producer.version == l9_ci.__version__`, and Assurance admits SDK
+  observations only for producer versions `>=2.0.0 <3.0.0`.
+- **Version source of truth.** `pyproject.toml` declares the version
+  statically. `tests/architecture/test_version_alignment.py` enforces that it
+  equals `l9_ci.__version__` and `.l9/integration-contract.yaml`.
+- **Stricter Semgrep gate semantics.** Required central runs ignore
+  `nosem`/`nosemgrep` and scan a declared scope (#128). Tests are in required
+  scope (#134). Unfinished rule or file analysis counts as incomplete coverage
+  (#131), and so does a declared target that Semgrep did not scan (#160).
+  Findings are classified against a baseline commit, and an unresolved
+  baseline fails closed (#144).
+- **Additive schema fields.** `gate-result.schema.json` gains `reason_details`
+  (#147) and `finding-classification.schema.json` gains `baseline_status`
+  (#144). Both schemas set `additionalProperties: false`, so validate 2.1.0
+  output against the schemas shipped in the 2.1.0 wheel.
+
+### Added
+
+- `l9_ci.evaluation`: a public stateless source evaluator (ADR 0026, #161).
+  It reuses the detected Semgrep version within one process (#162).
+- The manifest declares its exclusions, and the repository-metadata projector
+  honours them (#163).
+- `l9_ci.signal`: every failure reason names its subjects. Adds an SDK snippet
+  renderer (ADR 0025, #147).
+- `l9_ci.capabilities`: a capability inventory and Semgrep target planning
+  (#125, #130, #135).
+- A central finding-waiver ledger, `l9.finding-waivers/v1` (#138). Scoped
+  consumer rulepack binding (ADR 0021, #132, #136). Baseline classification
+  (ADR 0023, #144).
+- Packaged Semgrep execution with versioned ruleset profiles (#56).
+  Deterministic canonical-bundle to SARIF projection (#57).
+
+### Fixed
+
+- Rule precision with no loss of true positives: #107, #108, #109, #140,
+  #141, #145, #149, #150, #152, #153, #169, #178.
+- Semgrep provider hardening and coverage accounting: #83, #91, #131, #134,
+  #137, #139, #142, #165, #170.
+- Gitleaks fixture false positives cleared without an allowlist (#173).
+
+### Dependencies and packaging
+
+- Runtime dependencies are declared as patch-compatible ranges:
+  `jsonschema~=4.26.0`, `referencing~=0.37.0`, `pyyaml~=6.0.3` (#180). Names
+  are PEP 503-normalized (#177).
+- Build backend `hatchling>=1.33.0` (#116).
+
+### Known limitations
+
+- The Semgrep provider lifecycle remains `experimental`
+  (`.l9/release-policy.yaml`).
+- `ObservationV2` is a `candidate`, not `shadow`. Its open blockers are listed
+  in `.l9/release-policy.yaml`, and this release does not claim them.
+
+## 1.0.0 - 2026-07-31
+
+First published release (annotated tag `v1.0.0`; PyPI `l9-ci` 1.0.0).
