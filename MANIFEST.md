@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 482
+Files: 483
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -147,6 +147,7 @@ Excluded directories: `memory-bank`
 - `docs/campaigns/rem-ci-meta-topo/lanes/R-SDK-158.md`
 - `docs/campaigns/rem-ci-meta-topo/lanes/R-SDK-F4.md`
 - `docs/campaigns/rem-ci-meta-topo/lanes/R-SDK-RUNTIME-PIN-RANGES.md`
+- `docs/campaigns/rem-ci-meta-topo/lanes/SDK-ENROLL.md`
 - `docs/ci/SDK-PR-COVERAGE.md`
 - `docs/compatibility/README.md`
 - `docs/examples/core-semgrep-integration.sh`
