@@ -8,69 +8,133 @@
 # status: active
 # --- /L9_META ---
 #
-# Publish the l9-ci SDK to PyPI.
+# Publish the l9-ci SDK to PyPI from the engine's verified Release assets.
 #
-# - `workflow_dispatch` builds the sdist/wheel and runs `twine check` ONLY
-#   (no publish) — safe to run at any time to validate the package.
-# - Pushing a `v*` tag builds, checks, verifies the tag matches the
-#   pyproject version, then publishes to PyPI with a project-scoped API
-#   token stored as environment secret `PYPI_API_TOKEN` on the GitHub
-#   `pypi` environment (synced from AWS `openclaw-igorbot/pypi`).
+# Core's release engine (`.l9/release.json`, Quantum-L9/l9-ci-core
+# docs/RELEASING.md) creates the exact tag `vX.Y.Z`, the GitHub Release and
+# its assets: the wheel, the normalised sdist and SHA256SUMS. This workflow
+# NEVER builds. It downloads that Release's assets and checks every one against
+# SHA256SUMS. It fails closed on a mismatched, missing or unlisted asset. It
+# checks that the wheel and sdist both declare the tag's version, then uploads
+# exactly those two files, so the PyPI artifacts are byte-identical to the
+# Release.
+#
+# - `release: published` publishes the Release that was just published.
+# - `workflow_dispatch` with input `tag` publishes that existing Release. Use
+#   it when the Release event did not start a run.
+#
+# The upload uses a project-scoped API token stored as environment secret
+# `PYPI_API_TOKEN` on the GitHub `pypi` environment (synced from AWS
+# `openclaw-igorbot/pypi`).
 #
 # Scope: Owner Quantum-L9 / repo l9-ci-sdk / workflow publish.yml /
 # environment pypi. See docs/PUBLISHING.md.
 name: Publish l9-ci SDK
 
 on:
-  workflow_dispatch: {}
-  push:
-    tags:
-      - "v*"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Exact release tag (vX.Y.Z) whose Release assets are published
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: l9-ci-publish-${{ github.ref }}
+  group: l9-ci-publish-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: build-and-check
+    name: fetch-and-verify-release-assets
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
-        with:
-          python-version: "3.12"
-      - name: Verify tag matches package version
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+      - name: Resolve release tag
+        id: tag
         env:
-          REF_NAME: ${{ github.ref_name }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          python - <<'PY'
-          import os, sys, tomllib, pathlib
-          ref = os.environ["REF_NAME"]
-          tag_version = ref[1:] if ref.startswith("v") else ref
-          data = tomllib.loads(pathlib.Path("pyproject.toml").read_text())
-          proj_version = data["project"]["version"]
-          if tag_version != proj_version:
-              print(f"::error::tag {ref} (version {tag_version}) does not match pyproject version {proj_version}")
-              sys.exit(1)
-          print(f"tag {ref} matches pyproject version {proj_version}")
+          tag="${EVENT_TAG:-${INPUT_TAG}}"
+          if ! [[ "${tag}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::release tag '${tag}' is not an exact vMAJOR.MINOR.PATCH tag"
+            exit 1
+          fi
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "version=${tag#v}" >> "${GITHUB_OUTPUT}"
+      - name: Download Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          mkdir -p release
+          gh release download "${TAG}" --repo "${REPOSITORY}" --dir release
+      - name: Verify Release assets against SHA256SUMS
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          cd release
+          if [ ! -f SHA256SUMS ]; then
+            echo "::error::the Release has no SHA256SUMS asset"
+            exit 1
+          fi
+          listed="$(awk '{name=$2; sub(/^\*/, "", name); print name}' SHA256SUMS | sort)"
+          present="$(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort)"
+          if [ "${listed}" != "${present}" ]; then
+            echo "::error::Release assets do not match SHA256SUMS"
+            echo "listed in SHA256SUMS:"; echo "${listed}"
+            echo "downloaded:"; echo "${present}"
+            exit 1
+          fi
+          sha256sum --check --strict SHA256SUMS
+          wheel="l9_ci-${VERSION}-py3-none-any.whl"
+          sdist="l9_ci-${VERSION}.tar.gz"
+          for artifact in "${wheel}" "${sdist}"; do
+            if ! grep -qxF "${artifact}" <<< "${listed}"; then
+              echo "::error::SHA256SUMS does not list ${artifact}"
+              exit 1
+            fi
+          done
+          python3 - "${VERSION}" "${wheel}" "${sdist}" <<'PY'
+          import email.parser
+          import sys
+          import tarfile
+          import zipfile
+
+          version, wheel, sdist = sys.argv[1:4]
+
+          def declared(text: str) -> str:
+              return email.parser.Parser().parsestr(text, headersonly=True)["Version"]
+
+          with zipfile.ZipFile(wheel) as archive:
+              metadata = [
+                  name
+                  for name in archive.namelist()
+                  if name.count("/") == 1 and name.endswith(".dist-info/METADATA")
+              ]
+              if len(metadata) != 1:
+                  sys.exit(f"{wheel}: expected one .dist-info/METADATA, got {metadata}")
+              wheel_version = declared(archive.read(metadata[0]).decode("utf-8"))
+          with tarfile.open(sdist, "r:gz") as archive:
+              member = archive.extractfile(f"l9_ci-{version}/PKG-INFO")
+              if member is None:
+                  sys.exit(f"{sdist}: l9_ci-{version}/PKG-INFO is not a file")
+              sdist_version = declared(member.read().decode("utf-8"))
+          for name, found in ((wheel, wheel_version), (sdist, sdist_version)):
+              if found != version:
+                  sys.exit(f"{name} declares version {found!r}, the tag is {version!r}")
+          print(f"wheel and sdist declare {version}")
           PY
-      - name: Build sdist and wheel
-        run: |
-          python -m pip install --upgrade pip build twine
-          python -m build
-      - name: Twine metadata check
-        run: python -m twine check dist/*
+          mkdir -p ../dist
+          cp -- "${wheel}" "${sdist}" ../dist/
       - name: Upload distribution artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
@@ -81,8 +145,6 @@ jobs:
   publish:
     name: publish-to-pypi
     needs: build
-    # Publish only on a version-tag push. workflow_dispatch stops after build+check.
-    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -113,3 +175,4 @@ jobs:
         with:
           user: __token__
           password: ${{ secrets.PYPI_API_TOKEN }}
+          packages-dir: dist/
