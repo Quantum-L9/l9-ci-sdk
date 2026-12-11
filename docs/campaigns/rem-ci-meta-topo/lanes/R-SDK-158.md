@@ -56,8 +56,13 @@ The test is `tests/rulesets/test_semgrep_rule_fixtures.py::test_packaged_python_
 
 - `l9.baseline.python.broad-except` is added to the set of rules that must be
   exercised.
-- `tests/fixtures/semgrep/rules/python/l9-baseline-security.py` gains 13
-  `ruleid` and 6 `ok` cases.
+- `tests/fixtures/semgrep/rules/python/l9-baseline-security.pyfixture` gains
+  13 `ruleid` and 6 `ok` cases. They go in `.pyfixture`, not `.py`, for the
+  same reason as the credential cases already there, following the
+  `l9-file-permissions.pyfixture` precedent: the deliberate broad and empty
+  handlers would otherwise be reported by CodeQL (`py/catch-base-exception`,
+  `py/empty-except`) as product code. `semgrep --test` pairs the file with
+  the rule file by stem.
 - At base, the test fails: 2 of 13 lines are reported.
 - At head, all 6 tests in the file pass. The `semgrep rule fixtures` CI gate
   runs the same check.
@@ -65,7 +70,7 @@ The test is `tests/rulesets/test_semgrep_rule_fixtures.py::test_packaged_python_
 ## Paths
 
 - `l9_ci/rulesets/semgrep/python/l9-baseline-security.yml`
-- `tests/fixtures/semgrep/rules/python/l9-baseline-security.py`
+- `tests/fixtures/semgrep/rules/python/l9-baseline-security.pyfixture`
 - `tests/rulesets/test_semgrep_rule_fixtures.py`
 - this spec
 - `MANIFEST.md` (regenerated)
