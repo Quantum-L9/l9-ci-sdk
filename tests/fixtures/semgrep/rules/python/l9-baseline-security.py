@@ -153,11 +153,13 @@ def broad_except_forms(work, log):
     try:
         work()
     except:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     # ruleid: l9.baseline.python.broad-except
     try:
         work()
     except Exception:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     # ruleid: l9.baseline.python.broad-except
     try:
@@ -168,6 +170,7 @@ def broad_except_forms(work, log):
     try:
         work()
     except BaseException:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     # ruleid: l9.baseline.python.broad-except
     try:
@@ -178,6 +181,7 @@ def broad_except_forms(work, log):
     try:
         work()
     except (Exception, KeyError):
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     # ruleid: l9.baseline.python.broad-except
     try:
@@ -188,11 +192,13 @@ def broad_except_forms(work, log):
     try:
         work()
     except builtins.Exception:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     # ruleid: l9.baseline.python.broad-except
     try:
         work()
     except ValueError:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     except Exception as exc:
         log(exc)
@@ -200,6 +206,7 @@ def broad_except_forms(work, log):
     try:
         work()
     except Exception:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     finally:
         log("done")
@@ -207,6 +214,7 @@ def broad_except_forms(work, log):
     try:
         work()
     except:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     finally:
         log("done")
@@ -233,6 +241,7 @@ def narrow_except_forms(work, log):
     try:
         work()
     except ValueError:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     # ok: l9.baseline.python.broad-except
     try:
@@ -243,6 +252,7 @@ def narrow_except_forms(work, log):
     try:
         work()
     except MyException:
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     # ok: l9.baseline.python.broad-except
     try:
@@ -253,6 +263,7 @@ def narrow_except_forms(work, log):
     try:
         work()
     except (KeyError, ValueError):
+        # Deliberately empty: Semgrep fixture input, never executed.
         pass
     else:
         log("ok")
