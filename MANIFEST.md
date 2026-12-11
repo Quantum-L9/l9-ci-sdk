@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 483
+Files: 484
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -326,6 +326,7 @@ Excluded directories: `memory-bank`
 - `tests/architecture/test_l9_wiring.py`
 - `tests/architecture/test_manifest_reconcile_workflow.py`
 - `tests/architecture/test_public_api.py`
+- `tests/architecture/test_publish_workflow.py`
 - `tests/architecture/test_runtime_dependency_ranges.py`
 - `tests/architecture/test_schema_inventory.py`
 - `tests/architecture/test_toolchain_pin_alignment.py`

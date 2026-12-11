@@ -72,14 +72,26 @@ pip install -r requirements.txt
 
 ## Releasing (publish workflow)
 
-`.github/workflows/publish.yml`:
+The SDK is released by Core's centralized release engine (`.l9/release.json`;
+`Quantum-L9/l9-ci-core` `docs/RELEASING.md`). On a version bump merged to
+`main`, the engine creates the annotated tag `vX.Y.Z`, the GitHub Release and
+its assets. The assets are the wheel, the normalised sdist and `SHA256SUMS`,
+built twice from the exact commit and byte-identical across both builds.
 
-- **`workflow_dispatch`** — builds the sdist/wheel and runs `twine check` only.
-  No publish. Safe to run anytime to validate packaging.
-- **Push a `v*` tag** — builds, checks, verifies the tag matches the
-  `pyproject.toml` version, then publishes to PyPI with username `__token__`
-  and environment secret `PYPI_API_TOKEN` on the GitHub **`pypi`**
-  environment.
+`.github/workflows/publish.yml` then puts **those same files** on PyPI. It
+never builds:
+
+- **`release: published`** publishes the Release that was just published.
+- **`workflow_dispatch`** with input `tag` publishes an existing Release. Use
+  it when the Release event did not start a run.
+
+The job downloads the Release assets and runs `sha256sum --check --strict
+SHA256SUMS`. It fails closed on a mismatched, missing or unlisted asset. It
+checks that the wheel and sdist both declare the tag's version, then uploads
+exactly those two files. The upload uses username `__token__` and environment
+secret `PYPI_API_TOKEN` on the GitHub **`pypi`** environment.
+`tests/architecture/test_publish_workflow.py` enforces all of this: no tag
+trigger, no build step, and the checksum gate, with negative cases.
 
 ### Auth model (current)
 
@@ -123,5 +135,7 @@ tag dry-run.
   release after `v1.0.0` is `v2.1.0`.
 - Older tag `v0.1.0` predates current remediations — do not use as an install
   pin for current `main`.
-- Future releases: bump version triad → tag `vX.Y.Z` matching
-  `pyproject.toml` → `publish.yml` uploads with `PYPI_API_TOKEN`.
+- Future releases: bump the version triad and add a dated `CHANGELOG.md`
+  section → merge → Core's release engine tags `vX.Y.Z` and publishes the
+  Release → `publish.yml` uploads the verified Release assets with
+  `PYPI_API_TOKEN`. Never hand-create the tag or the Release.
