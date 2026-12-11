@@ -88,6 +88,7 @@ def test_packaged_python_rules_pass_their_fixtures() -> None:
         "l9.logging.f-string-secret",
         "l9.routing.gateclient-bypass-execute",
         "l9.baseline.python.group-or-other-writable-file-mode",
+        "l9.baseline.python.broad-except",
     } <= checked, f"fixtures did not exercise every pinned rule: {sorted(checked)}"
 
 

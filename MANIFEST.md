@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 475
+Files: 476
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -142,6 +142,7 @@ Excluded directories: `memory-bank`
 - `docs/campaigns/ci-fr01/CI-M3B-SDK-FIXTURE-FP.md`
 - `docs/campaigns/ci-fr01/PEC-GRANTS.md`
 - `docs/campaigns/ci-fr01/SDK-166.md`
+- `docs/campaigns/rem-ci-meta-topo/lanes/R-SDK-158.md`
 - `docs/ci/SDK-PR-COVERAGE.md`
 - `docs/compatibility/README.md`
 - `docs/examples/core-semgrep-integration.sh`

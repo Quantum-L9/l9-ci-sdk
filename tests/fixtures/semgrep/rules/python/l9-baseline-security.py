@@ -140,3 +140,126 @@ def credential_names():
         password,
         token_header,
     )
+
+
+# L9-PYTHON-BROAD-EXCEPT, l9.baseline.python.broad-except (l9-ci-sdk#158).
+# The finding is anchored on the try statement, as it always was, so a
+# consumer's existing findings keep their location and fingerprint. Every
+# handler that catches Exception or BaseException is broad, however spelled:
+# bound to a name, inside a tuple, or qualified through builtins. A handler
+# naming only specific types, ExceptionGroup, or a lookalike name is not.
+def broad_except_forms(work, log):
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except:
+        pass
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except Exception:
+        pass
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except Exception as exc:
+        log(exc)
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except BaseException:
+        pass
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except BaseException as err:
+        log(err)
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except (Exception, KeyError):
+        pass
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except (KeyError, Exception) as exc:
+        log(exc)
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except builtins.Exception:
+        pass
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except ValueError:
+        pass
+    except Exception as exc:
+        log(exc)
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except Exception:
+        pass
+    finally:
+        log("done")
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except:
+        pass
+    finally:
+        log("done")
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except Exception as exc:
+        log(exc)
+    else:
+        log("ok")
+    # ruleid: l9.baseline.python.broad-except
+    try:
+        work()
+    except (OSError, BaseException) as exc:
+        log(exc)
+    else:
+        log("ok")
+    finally:
+        log("done")
+
+
+def narrow_except_forms(work, log):
+    # ok: l9.baseline.python.broad-except
+    try:
+        work()
+    except ValueError:
+        pass
+    # ok: l9.baseline.python.broad-except
+    try:
+        work()
+    except (KeyError, ValueError) as exc:
+        log(exc)
+    # ok: l9.baseline.python.broad-except
+    try:
+        work()
+    except MyException:
+        pass
+    # ok: l9.baseline.python.broad-except
+    try:
+        work()
+    except ExceptionGroup as group:
+        log(group)
+    # ok: l9.baseline.python.broad-except
+    try:
+        work()
+    except (KeyError, ValueError):
+        pass
+    else:
+        log("ok")
+    finally:
+        log("done")
+    # ok: l9.baseline.python.broad-except
+    try:
+        work()
+    finally:
+        log("except Exception: in a string is not a handler")
