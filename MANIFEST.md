@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 480
+Files: 482
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -49,6 +49,7 @@ Excluded directories: `memory-bank`
 - `.l9/ownership.yaml`
 - `.l9/public-api.yaml`
 - `.l9/release-policy.yaml`
+- `.l9/release.json`
 - `.l9/repo-workflow.json`
 - `.l9/roadmap.yaml`
 - `.l9/semgrep-identity-map.yaml`
@@ -60,6 +61,7 @@ Excluded directories: `memory-bank`
 - `AGENTS.md`
 - `ALIGNMENT.md`
 - `ARCHITECTURE.md`
+- `CHANGELOG.md`
 - `CHANGE_SUMMARY.md`
 - `CLAUDE.md`
 - `CODE_OF_CONDUCT.md`
