@@ -193,12 +193,12 @@ ci = [
 
 [package.metadata]
 requires-dist = [
-    { name = "jsonschema", specifier = "==4.26.0" },
+    { name = "jsonschema", specifier = "~=4.26.0" },
     { name = "mypy", marker = "extra == 'ci'", specifier = "==2.3.0" },
     { name = "pytest", marker = "extra == 'ci'", specifier = "==9.1.1" },
     { name = "pytest-cov", marker = "extra == 'ci'", specifier = "==7.1.0" },
-    { name = "pyyaml", specifier = "==6.0.3" },
-    { name = "referencing", specifier = "==0.37.0" },
+    { name = "pyyaml", specifier = "~=6.0.3" },
+    { name = "referencing", specifier = "~=0.37.0" },
     { name = "rfc3339-validator", marker = "extra == 'ci'", specifier = "==0.1.4" },
     { name = "ruff", marker = "extra == 'ci'", specifier = "==0.16.1" },
     { name = "types-jsonschema", marker = "extra == 'ci'", specifier = "==4.26.0.20261006" },
