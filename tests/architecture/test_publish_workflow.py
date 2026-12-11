@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -31,6 +32,7 @@ PUBLISH = REPO_ROOT / ".github" / "workflows" / "publish.yml"
 VERSION = "2.1.0"
 WHEEL = f"l9_ci-{VERSION}-py3-none-any.whl"
 SDIST = f"l9_ci-{VERSION}.tar.gz"
+REPOSITORY = "Quantum-L9/l9-ci-sdk"
 
 _BUILD_COMMAND = re.compile(
     r"(python3?\s+-m\s+build\b|\bpip\s+install\b[^\n]*\bbuild\b|\buv\s+build\b"
@@ -225,8 +227,63 @@ def _verify(release: Path) -> subprocess.CompletedProcess[str]:
     return _run(
         _step("build", "Verify Release assets against SHA256SUMS")["run"],
         release.parent,
-        {"VERSION": VERSION},
+        {"VERSION": VERSION, "REPOSITORY": REPOSITORY},
     )
+
+
+def _write_identity(release: Path, **overrides: object) -> None:
+    # The engine's l9.release-identity/v1 document (Core
+    # tools/l9_release/identity_document.py): not listed in SHA256SUMS.
+    files = {
+        name: hashlib.sha256((release / name).read_bytes()).hexdigest()
+        for name in (WHEEL, SDIST)
+    }
+    document: dict[str, object] = {
+        "schema": "l9.release-identity/v1",
+        "repository": REPOSITORY,
+        "version": VERSION,
+        "tag": f"v{VERSION}",
+        "channel": "v2",
+        "commit": "2b5e8bd81ca849080450f207ce465b5f2cfb3e7b",
+        "adapter": "python-uv",
+        "source_date_epoch": 1796979332,
+        "published_at": "2026-12-11T08:55:32Z",
+        "files": files,
+        **overrides,
+    }
+    (release / "l9-release.json").write_text(json.dumps(document), encoding="utf-8")
+
+
+def test_the_engine_identity_document_is_accepted(release: Path) -> None:
+    _write_identity(release)
+    result = _verify(release)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "l9-release.json agrees with SHA256SUMS" in result.stdout
+    # It is validated, never published to PyPI.
+    dist = release.parent / "dist"
+    assert sorted(path.name for path in dist.iterdir()) == sorted([SDIST, WHEEL])
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"schema": "l9.release-identity/v0"},
+        {"repository": "Quantum-L9/other"},
+        {"version": "2.0.0"},
+        {"tag": "v2.0.0"},
+        {"files": {WHEEL: "0" * 64, SDIST: "0" * 64}},
+        {"files": {}},
+    ],
+    ids=["schema", "repository", "version", "tag", "digests", "no-files"],
+)
+def test_an_identity_document_that_disagrees_fails_closed(
+    release: Path, overrides: dict[str, object]
+) -> None:
+    _write_identity(release, **overrides)
+    result = _verify(release)
+    assert result.returncode != 0
+    assert "l9-release.json" in result.stdout + result.stderr
+    assert not (release.parent / "dist").exists()
 
 
 def test_verified_assets_are_handed_over_byte_identical(release: Path) -> None:
@@ -257,6 +314,15 @@ def test_a_listed_asset_that_is_missing_fails_closed(release: Path) -> None:
 
 def test_an_unlisted_asset_fails_closed(release: Path) -> None:
     (release / "extra.whl").write_bytes(b"x")
+    assert _verify(release).returncode != 0
+
+
+def test_an_unlisted_asset_fails_closed_beside_the_identity_document(
+    release: Path,
+) -> None:
+    # The identity document is the one known extra; it opens no door for others.
+    _write_identity(release)
+    (release / "extra.json").write_text("{}", encoding="utf-8")
     assert _verify(release).returncode != 0
 
 

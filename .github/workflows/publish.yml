@@ -80,14 +80,19 @@ jobs:
       - name: Verify Release assets against SHA256SUMS
         env:
           VERSION: ${{ steps.tag.outputs.version }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           cd release
           if [ ! -f SHA256SUMS ]; then
             echo "::error::the Release has no SHA256SUMS asset"
             exit 1
           fi
+          # l9-release.json is the engine's release identity document
+          # (l9.release-identity/v1). It is deliberately not listed in
+          # SHA256SUMS (Core tools/l9_release/identity_document.py). It is the
+          # one known extra asset, and it is validated field by field below.
           listed="$(awk '{name=$2; sub(/^\*/, "", name); print name}' SHA256SUMS | sort)"
-          present="$(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort)"
+          present="$(find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name l9-release.json -printf '%f\n' | sort)"
           if [ "${listed}" != "${present}" ]; then
             echo "::error::Release assets do not match SHA256SUMS"
             echo "listed in SHA256SUMS:"; echo "${listed}"
@@ -103,13 +108,37 @@ jobs:
               exit 1
             fi
           done
-          python3 - "${VERSION}" "${wheel}" "${sdist}" <<'PY'
+          python3 - "${VERSION}" "${wheel}" "${sdist}" "${REPOSITORY}" <<'PY'
           import email.parser
+          import json
+          import pathlib
           import sys
           import tarfile
           import zipfile
 
-          version, wheel, sdist = sys.argv[1:4]
+          version, wheel, sdist, repository = sys.argv[1:5]
+
+          identity_path = pathlib.Path("l9-release.json")
+          if identity_path.exists():
+              sums = {}
+              for line in pathlib.Path("SHA256SUMS").read_text(encoding="utf-8").splitlines():
+                  digest, name = line.split(maxsplit=1)
+                  sums[name.lstrip("*")] = digest
+              identity = json.loads(identity_path.read_text(encoding="utf-8"))
+              expected = {
+                  "schema": "l9.release-identity/v1",
+                  "repository": repository,
+                  "version": version,
+                  "tag": f"v{version}",
+                  "files": sums,
+              }
+              for field, value in expected.items():
+                  if identity.get(field) != value:
+                      sys.exit(
+                          f"l9-release.json {field} is {identity.get(field)!r}, "
+                          f"expected {value!r}"
+                      )
+              print("l9-release.json agrees with SHA256SUMS and the tag")
 
           def declared(text: str) -> str:
               return email.parser.Parser().parsestr(text, headersonly=True)["Version"]
