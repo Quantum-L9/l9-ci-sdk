@@ -25,7 +25,7 @@ def test_source_package_integration_and_lock_versions_match() -> None:
     assert len(editable_roots) == 1
 
     expected = l9_ci.__version__
-    assert expected == "2.1.0"
+    assert expected == "2.1.1"
     assert pyproject["project"]["version"] == expected
     assert integration["metadata"]["version"] == expected
     assert editable_roots[0]["version"] == expected

@@ -189,7 +189,7 @@ def test_b02_exports_are_exact() -> None:
     ]
     assert SOURCE_EVALUATION_PROTOCOL == "l9.source-evaluation"
     assert SOURCE_EVALUATION_SCHEMA_VERSION == "1.0.0"
-    assert l9_ci.__version__ == "2.1.0"
+    assert l9_ci.__version__ == "2.1.1"
 
 
 @pytest.mark.parametrize(

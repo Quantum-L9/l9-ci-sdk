@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "l9-ci"
-version = "2.1.0"
+version = "2.1.1"
 description = "Canonical CI observations, provider adapters, normalized findings, validation, and deterministic artifact generation for Quantum-L9."
 readme = "README.md"
 license = { file = "LICENSE" }
