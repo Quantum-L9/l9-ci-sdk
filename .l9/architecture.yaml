@@ -2,7 +2,7 @@
 schema: l9.architecture-spec/v1
 metadata:
   repository: Quantum-L9/l9-ci-sdk
-  version: 2.1.0
+  version: 2.1.1
   status: authoritative
 
 identity:

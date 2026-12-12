@@ -6,6 +6,22 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
+## 2.1.1 - 2026-12-12
+
+A patch release. No API, CLI, schema, artifact or rule-text change.
+
+### Tests
+
+- **`l9.routing.gateclient-bypass-execute` (AST-ROUTING-004) precision is pinned
+  by fixtures (#185).** The rule flags HTTP client calls to an `/execute` path
+  (`requests`, `httpx` and other client `.post/.put/.patch/.request/.send/.stream`
+  calls) and never a server route declaration (`@app.post("/v1/execute")`,
+  `@router.post(...)`, `add_api_route`), including one declared inside an app
+  factory. That behaviour already shipped in 2.1.0 (#107 and later precision
+  fixes); #185 adds regression fixtures for the exact shape that failed
+  Constellation.Gate 1.2.1's release, where Core ran an SDK from before #107
+  (`bc678190`) and flagged Gate's own ingress route.
+
 ## 2.1.0 - 2026-12-11
 
 `2.0.0` was declared on `main` but never tagged or published. `2.1.0` is the
