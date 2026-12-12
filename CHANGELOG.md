@@ -22,6 +22,8 @@ A patch release. No API, CLI, schema, artifact or rule-text change.
   Constellation.Gate 1.2.1's release, where Core ran an SDK from before #107
   (`bc678190`) and flagged Gate's own ingress route.
 
+## 2.1.0 - 2026-12-11
+
 `2.0.0` was declared on `main` but never tagged or published. `2.1.0` is the
 first release after `v1.0.0`, so this section covers both the 2.0.0 major and
 the 2.1.0 minor. The full qualified notes, with every first-parent change up to
