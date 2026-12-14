@@ -27,7 +27,7 @@ No projector derived it from evidence.
 
 **Input contract:** Core `l9.core-analyze-receipt/v4`
 (`.l9/core-analyze-receipt.schema.json`, `docs/analyze-receipt.md`).
-`l9_ci/schemas/external/` carries a byte-identical copy, with its provenance
+`l9_ci/schemas/external/` carries a content-identical copy (Biome-formatted; canonical-JSON digest pinned), with its provenance
 (owner, path, revision and sha256). Core stays the owner (L9-OWNER-001).
 
 **Consumer semantics** (Assurance `src/l9_assurance/controls/evaluate.py`):

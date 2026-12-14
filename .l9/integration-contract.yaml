@@ -206,7 +206,7 @@ CLI:
         --output OBSERVATION
       description: >-
         Project one Core l9.core-analyze-receipt/v4 (validated against a
-        byte-identical copy of Core's schema, l9_ci/schemas/external) into the
+        content-identical copy of Core's schema, l9_ci/schemas/external) into the
         l9.tests observation. The status is derived, never asserted: passed
         only for a pass verdict whose receipt facts agree (every obligation
         satisfied, collection complete, known counts, at least one test

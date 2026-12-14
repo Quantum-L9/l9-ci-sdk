@@ -3,7 +3,7 @@
 The input is Core's `l9.core-analyze-receipt/v4`, the one machine-readable
 record of what the required check's test phase did at a revision
 (Quantum-L9/l9-ci-core `docs/analyze-receipt.md`). Core owns that contract;
-the SDK validates against a byte-identical copy (`schemas/external`) and reads
+the SDK validates against a content-identical copy (`schemas/external`) and reads
 it, never extends it.
 
 Like the other projectors, this takes no status. The status is derived from

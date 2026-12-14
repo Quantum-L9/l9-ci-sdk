@@ -97,12 +97,15 @@ def test_fixtures_are_the_recorded_genuine_bytes() -> None:
         validate_core_analyze_receipt(json.loads(data))
 
 
-def test_vendored_schema_is_the_recorded_core_copy() -> None:
+def test_vendored_schema_has_the_recorded_core_content() -> None:
     root = Path(__file__).resolve().parents[2] / "l9_ci" / "schemas" / "external"
     provenance = json.loads((root / "PROVENANCE.json").read_text("utf-8"))
     for item in provenance["schemas"]:
-        data = (root / item["file"]).read_bytes()
-        assert hashlib.sha256(data).hexdigest() == item["sha256"]
+        content = json.loads((root / item["file"]).read_bytes())
+        canonical = json.dumps(
+            content, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        assert hashlib.sha256(canonical).hexdigest() == item["canonical_sha256"]
 
 
 def test_genuine_pass_receipt_projects_passed_and_binds_its_subject() -> None:
