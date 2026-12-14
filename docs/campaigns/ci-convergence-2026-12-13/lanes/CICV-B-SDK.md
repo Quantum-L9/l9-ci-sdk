@@ -130,11 +130,13 @@ normalization; for `>= '3.12'` the two are equivalent.
 
 | work_id | status | exact_input_revision | output | negative_controls | residual |
 |---|---|---|---|---|---|
-| B1 | MERGED_PENDING_HOSTED | sdk `0ce94d7` | l9-ci-sdk #191 (supersedes #190) → `a007c4a3`; release 2.2.0 PR | derived negatives + mutation control run; Assurance e2e run | hosted wiring is lane A/C (Core must invoke `observation project-tests`); release/pin advance after merge |
+| B1 | MERGED_PENDING_HOSTED | sdk `0ce94d7` | l9-ci-sdk #191 → `a007c4a3` | derived negatives + mutation control run; Assurance e2e run | not hosted until SDK 2.2.0 is published and Core invokes `observation project-tests` (lane A/C); any Core join is rehearsal-labeled |
+| SDK-2.2.0 | BLOCKED (release publication) | sdk `a007c4a3` | l9-ci-sdk #192 → `3711ba13` (version bump merged; no `v2.2.0` tag or Release) | `test_version_alignment`, `uv lock --check`, `make validate` run | owner: founder release authorization (CICV-M10); wake trigger: release-schedule dispatched for l9-ci-sdk |
 | B2-disposition | BLOCKED (CICV-D6: no new disposition transport tonight; projection keeps `open`) | sdk `0ce94d7` | — | NOT_RUN | authority question → founder (CTO morning report) |
 | B2-metadata | BLOCKED (owner) | sdk `0ce94d7` | — | NOT_RUN | manifest owner per repository |
 | B2-lint | BLOCKED (owner evidence) | core `a74d656` | — | NOT_RUN | Core typed lint record |
-| B3 | AUTHORIZED, bounded (CICV-D7), awaiting lane D witness | resolver `93c7da3`, intelligence `1c71bb3` | — | NOT_RUN | CTO decision packet; owners Resolver/Intelligence (lane B) once authorized |
+| B2-broad-except | FIXED_AND_QUALIFIED, merged (bounded set) | resolver `93c7da3`, intelligence `d85fe7f3` | l9-ci-debt-resolver #111 → `fb7cf9b2`; l9-ci-debt-intelligence #164 → `6a2e10ba` | each new test fails on the unpatched code; successor scan run | remaining reviewed sites classified (see B2 broad-except below) |
+| B3 | VERIFIED to candidate compilation; BLOCKED at promotion | intelligence `6a2e10ba` | offline local corpus (see B3 witness) | churn, failed head CI and wrong first parent all run | promotion threshold: corpus recurrence and scope breadth (owner Intelligence / fleet ingest); hosted corpus read-back UNKNOWN |
 | DI#160 | MERGED | head `937d38f` | l9-ci-debt-intelligence #160 → `d85fe7f3` | pin read-back + lock check run | none |
 
 ## Release 2.2.0
@@ -145,3 +147,63 @@ never pinned to an unreleased SDK (CICV-M3). The release follows the path
 enforces, and add a dated CHANGELOG section. Core's scheduled
 `release-runner.yml` (`.l9/release.json`) then creates the tag, the Release and
 its assets, and `publish.yml` uploads them. Nothing here dispatches a workflow.
+
+SDK 2.2.0 is BLOCKED on release publication (CICV-M10). Core's release runner is
+called by `Quantum-L9/l9-repo-template`'s `release-schedule.yml` daily and on
+dispatch (`docs/RELEASING.md:161-168`), and a release or PyPI publication is an
+irreversible external act outside the campaign's merge grant. Owner: founder
+release authorization. Wake trigger: the release schedule dispatched for
+`Quantum-L9/l9-ci-sdk`, then the lane A handoff names the tag, its commit and
+the asset digests.
+
+## B2 broad-except (D1 protocol, bounded set)
+
+| Finding (`L9-PYTHON-BROAD-EXCEPT`) | Classification | Outcome |
+|---|---|---|
+| resolver `remediation/transaction.py:135` (`93c7da3`) | genuine defect: silent failure loss (a failed restore cleared the original's bytes and dropped the cause) | fixed in #111: failed originals kept for retry, failures chained as an `ExceptionGroup` cause with their paths; the broad catch stays as cleanup isolation |
+| intelligence `publication/crypto.py:42` (`d85fe7f3`) | genuine defect: wrong failure semantics (a non-str caller defect was reported as invalid base64) | fixed in #164: catches `ValueError`, the two proven decode failures (`UnicodeEncodeError`, `binascii.Error`); the finding count drops 2 → 1 |
+| SDK `commands/*` (15), `pipeline/runner.py:121,191`, `evaluation/source.py:434,556` | legitimate boundary | CLI routes any unrecognised exception to `internal_error` (exit 7); provider exceptions become required, fatal `ProviderFailure`s |
+| resolver `transaction.py:107`, `runtime/remediation_service.py:106`; pr-repair `llm_apply.py:164`, `repair_executor.py:128` | legitimate boundary | roll back, then re-raise |
+| pr-repair `run_pipeline.py:85`, `logging.py:75` | legitimate boundary | best-effort trace and sink writes, logged, which must not mask the exit code |
+| lsp `server.py:480`, `diagnostics/builder.py:82`, `packs/activation.py:129`, `packs/installer.py:155`, validation and trust wrappers; intelligence `crypto.py:157` | legitimate boundary | re-raise from the original, or degrade with an explicit limitation. Residual: `server.py:480` keeps no cause, and `builder.py:82` keeps only the type name |
+
+## B3 witness (CICV-D7, option A per CICV-M7)
+
+This is an offline replay with the existing producer and existing contracts
+only. Nothing was written to a hosted store.
+
+- Correction: l9-ci-debt-intelligence #164, merged as `6a2e10ba`. Its first
+  parent is `d85fe7f3`.
+- SDK bundles (l9-ci at `3711ba13`'s tree, semgrep 1.186.0):
+  - first parent: 2 `L9-PYTHON-BROAD-EXCEPT` findings (`crypto.py:40,152`),
+    sha256 `02abb7b9…`;
+  - merge commit: 1 finding (`crypto.py:157`), sha256 `925b2fb4…`.
+- Producer: `python -m l9_debt_intelligence.historical Quantum-L9/l9-ci-debt-intelligence 164 --base-bundle … --head-bundle … --canonical-rule-id L9-PYTHON-BROAD-EXCEPT`.
+  - PR facts were read over REST.
+  - Head CI validation: `success`.
+  - It emitted one `l9.historical-resolution-event/v1` `verification_outcome`
+    with `identity_authority: canonical` and `clean_verified`, which was
+    **accepted** into a local corpus.
+  - Stated limitation: "effort_minutes is unknown".
+- Reusable intelligence, from the local snapshot through analytics:
+  - `rule-effectiveness` for the rule: `successful_count 1`,
+    `success_ratio 1.0`, `confirmed_true_positive_count 1`;
+  - recurrence: 2 static findings plus 1 verification outcome, in one scope.
+- Candidate compilation: both rule candidates are `deferred`, scoring 2.25 and
+  2.1. Components:
+  - repair_success 5.0 (this witness)
+  - false_positive_safety 5.0
+  - effort 0
+  - recurrence 1.0
+  - scope_breadth 1.0
+- Negative controls, run on the real bundles through `attribute_bundle_pair`:
+  - churn pair: 0 events;
+  - head CI failed: `new_failure`, never `clean_verified`;
+  - wrong first parent: refused (`BundleAttributionError`).
+- Missing link: promotion (threshold 4.0).
+  - With repair_success and false_positive_safety at 5, a score of 4.0 needs
+    0.3·recurrence + 0.2·scope_breadth ≥ 2.25, which still holds with effort
+    left unknown. For example, ≥ 50 occurrences across ≥ 4 repositories.
+  - That is a corpus-breadth question: fleet bundle ingest (Intelligence owner).
+  - Until a pack is published, the LSP prevention consumer has nothing to
+    serve. "Prevention" and "time saved" remain UNKNOWN.
