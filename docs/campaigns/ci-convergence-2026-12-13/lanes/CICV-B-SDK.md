@@ -136,7 +136,7 @@ normalization; for `>= '3.12'` the two are equivalent.
 | B2-metadata | BLOCKED (owner) | sdk `0ce94d7` | — | NOT_RUN | manifest owner per repository |
 | B2-lint | BLOCKED (owner evidence) | core `a74d656` | — | NOT_RUN | Core typed lint record |
 | B2-broad-except | FIXED_AND_QUALIFIED, merged (bounded set) | resolver `93c7da3`, intelligence `d85fe7f3` | l9-ci-debt-resolver #111 → `fb7cf9b2`; l9-ci-debt-intelligence #164 → `6a2e10ba` | each new test fails on the unpatched code; successor scan run | remaining reviewed sites classified (see B2 broad-except below) |
-| B3 | VERIFIED to candidate compilation; BLOCKED at promotion | intelligence `6a2e10ba` | offline local corpus (see B3 witness) | churn, failed head CI and wrong first parent all run | promotion threshold: corpus recurrence and scope breadth (owner Intelligence / fleet ingest); hosted corpus read-back UNKNOWN |
+| B3 | VERIFIED to candidate compilation (offline) + hosted successor (sink 49248398464); BLOCKED at promotion | intelligence `6a2e10ba` | offline local corpus; hosted sink job 151512198334 (2 → 1 findings) | churn, failed head CI and wrong first parent all run | promotion threshold: corpus recurrence and scope breadth (owner Intelligence / fleet ingest); hosted corpus read-back UNKNOWN |
 | DI#160 | MERGED | head `937d38f` | l9-ci-debt-intelligence #160 → `d85fe7f3` | pin read-back + lock check run | none |
 
 ## Release 2.2.0
@@ -205,6 +205,27 @@ only. Nothing was written to a hosted store.
   - churn pair: 0 events;
   - head CI failed: `new_failure`, never `clean_verified`;
   - wrong first parent: refused (`BundleAttributionError`).
+- Hosted subsequent result (CICV-M22): Core nightly-sink run 49248398464
+  (schedule, 2026-12-14T08:52:51Z, Core `b47e057d`, every leg green).
+  - Debt-intelligence leg: job 151512198334, at DI `adffdabf` (= `6a2e10ba`
+    plus #165).
+  - Its semgrep bundle (artifact 16732936600, SDK 2.1.1) carries 1
+    `L9-PYTHON-BROAD-EXCEPT` finding (`crypto.py:157`).
+  - The previous scheduled run 49089340838 (job 151002135966, DI `1c71bb33`,
+    artifact 16666066451) carried 2 (`crypto.py:40,152`).
+  - So the hosted sink independently observes the repair persisting.
+  - The 12-13 leg's failure was Biome formatting ("File content differs from
+    formatting output"). That is unrelated to this rule, which is shadow and
+    INFO severity, so the leg turning green is not attributed to the
+    correction.
+- Hosted vs offline:
+
+  | Link | Evidence |
+  |---|---|
+  | Failure, correction and successor revision | hosted (merged PR, its head CI, the sink bundles) |
+  | Attribution, corpus admission, analytics and candidate compilation | offline replay into a local corpus |
+  | Hosted corpus read-back | UNKNOWN |
+  | Prevention (LSP pack) | not reached |
 - Missing link: promotion (threshold 4.0).
   - With repair_success and false_positive_safety at 5, a score of 4.0 needs
     0.3·recurrence + 0.2·scope_breadth ≥ 2.25, which still holds with effort
@@ -212,3 +233,69 @@ only. Nothing was written to a hosted store.
   - That is a corpus-breadth question: fleet bundle ingest (Intelligence owner).
   - Until a pack is published, the LSP prevention consumer has nothing to
     serve. "Prevention" and "time saved" remain UNKNOWN.
+
+## WP4 (SDK side): projecting ledger-accepted findings — design note, evidence only
+
+CICV-M35 B-f. This note specifies no code and no new contract (CICV-D7). It
+describes how a finding that a ledger has accepted reaches Assurance through
+contracts that already exist, and where the authority gap is (CICV-D6).
+
+### Existing contracts (verified at sdk `4a95a92`, assurance `cc475c4`)
+
+| Contract | What it carries | What it lacks |
+|---|---|---|
+| `l9.finding-waivers/v1` (`l9_ci/schemas/v1/finding-waivers.schema.json`), the per-finding ledger | Supplied by Core, never by the scanned repository. Each entry has `id`, `owner`, `reason`, `created`, `expires`, `scope`, `fingerprint` and `source_sha256`. | `owner` is free text. There is no role, no `authorizedBy`, no signature and no decision record. |
+| `l9_ci/policy/waivers.py` `apply_waivers` | An active entry that matches by fingerprint and `source_sha256` turns the finding `blocking` → `advisory` and sets `waiver_id`. An expired, not-yet-in-force or non-matching entry is reported, never silently honoured. | It changes classification only. The finding is still present and still `open`. |
+| `l9.finding-classification` | `mode`, `resolution_status`, `waiver_id`, `policy_key`/`policy_version`, `baseline_status`. | — |
+| `l9.observation/v1` `findings[].disposition` | The enum `open \| accepted \| suppressed \| resolved \| not-applicable`. | No field records who set the disposition, or why. |
+| `project_mandatory_findings_observation` (`l9_ci/integration/observation.py`) | Every canonical finding, with `disposition: open`. Its classification, `waiver_id` included, is copied into `metadata.classification`. | — |
+| Assurance `waiver.schema.json` + `policy/waiver.py` | A control-level waiver: `authorizedBy{id, roles}`, `riskAcceptance`, `subjectScope`, expiry and an optional signature. Roles come from policy (`repository-owner`, `security-owner`). | Its scope is a whole control and subject, not one finding. |
+| Assurance `controls/evaluate.py:155` | Blocks on `disposition == "open"` at a severity in `mandatoryFindingSeverities`. | — |
+
+### What the existing contracts already support (no change needed)
+
+1. Core supplies the ledger. `apply_waivers` marks the accepted finding
+   `advisory` and sets `waiver_id`. The source digest binds that acceptance
+   to the exact bytes the ledger reviewed.
+2. The SDK projects the finding with `disposition: open` and
+   `metadata.classification = {mode: advisory, waiver_id, …}`. This keeps the
+   raw scanner fact, the acceptance and the pointer to its provenance.
+3. Assurance still evaluates the finding as open. The only acceptance that
+   changes the verdict is an Assurance waiver: control-level,
+   role-authorized and optionally signed. That authority lives in Assurance,
+   not in the SDK.
+
+### Why the SDK does not map a ledger entry to `accepted`
+
+A disposition other than `open` drops the finding out of Assurance's blocking
+set, so it is a semantic and authority consequence. Nothing in
+`l9.finding-waivers/v1` shows that the `owner` holds a role Assurance
+recognises, or binds the acceptance to a decision record. Mapping it anyway
+would be:
+- self-admission by a producer (`l9.contract/admission-and-promotion@1`);
+- closure derived from an advisory record.
+
+The pack and L9-PROMOTION-001 forbid both. CICV-D6 therefore stands: the
+projection keeps `open`.
+
+### What would make `accepted` projectable from existing pieces (founder decision)
+
+- **Option 1.** The ledger entry carries a reference to an admitted Assurance
+  waiver (`waiverId`). The SDK copies that reference into
+  `metadata.classification` beside `waiver_id`, as metadata only. Acceptance
+  still takes effect in Assurance, through its own waiver. This adds a field
+  to `l9.finding-waivers/v1`, so it is a contract change owned by Core and
+  Assurance, not an SDK one.
+- **Option 2.** Assurance admits per-finding waivers, keyed by `fingerprint`
+  and `source_sha256`, under its existing role policy. The SDK projection
+  does not change at all.
+
+Negative controls either option must keep:
+- A finding whose ledger entry is unknown, expired or not role-authorized
+  still projects `open` and still blocks.
+- An authorized acceptance stays traceable from the observation
+  (`waiver_id`) to the record that authorized it.
+
+**Status:** evidence only. BLOCKED on the founder's authority decision
+(CICV-D6). The SDK work is zero lines until one of the two options is
+decided.
