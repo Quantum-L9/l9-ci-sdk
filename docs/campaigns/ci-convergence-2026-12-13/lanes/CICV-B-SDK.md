@@ -130,8 +130,8 @@ normalization; for `>= '3.12'` the two are equivalent.
 
 | work_id | status | exact_input_revision | output | negative_controls | residual |
 |---|---|---|---|---|---|
-| B1 | MERGED_PENDING_HOSTED | sdk `0ce94d7` | l9-ci-sdk #191 → `a007c4a3` | derived negatives + mutation control run; Assurance e2e run | not hosted until SDK 2.2.0 is published and Core invokes `observation project-tests` (lane A/C); any Core join is rehearsal-labeled |
-| SDK-2.2.0 | BLOCKED (release publication) | sdk `a007c4a3` | l9-ci-sdk #192 → `3711ba13` (version bump merged; no `v2.2.0` tag or Release) | `test_version_alignment`, `uv lock --check`, `make validate` run | owner: founder release authorization (CICV-M10); wake trigger: release-schedule dispatched for l9-ci-sdk |
+| B1 | MERGED_PENDING_HOSTED (released in 2.2.0) | sdk `0ce94d7` | l9-ci-sdk #191 → `a007c4a3`, released `v2.2.0` | derived negatives + mutation control run; Assurance e2e run | hosted proof waits for Core invoking `observation project-tests` (lane A) |
+| SDK-2.2.0 | RELEASED | sdk `02f6c832` | tag `v2.2.0` → `02f6c832`; GitHub Release published 2026-12-14T05:37:29Z; `publish.yml` run 49220813225 (release) success; PyPI `l9-ci==2.2.0` | wheel and sdist sha256 identical on the Release and on PyPI; released CLI smoke-tested on the genuine pass receipt | consumer pins: DI #165, LSP #120 merged (CTO); Core wiring is lane A |
 | B2-disposition | BLOCKED (CICV-D6: no new disposition transport tonight; projection keeps `open`) | sdk `0ce94d7` | — | NOT_RUN | authority question → founder (CTO morning report) |
 | B2-metadata | BLOCKED (owner) | sdk `0ce94d7` | — | NOT_RUN | manifest owner per repository |
 | B2-lint | BLOCKED (owner evidence) | core `a74d656` | — | NOT_RUN | Core typed lint record |
@@ -148,13 +148,18 @@ enforces, and add a dated CHANGELOG section. Core's scheduled
 `release-runner.yml` (`.l9/release.json`) then creates the tag, the Release and
 its assets, and `publish.yml` uploads them. Nothing here dispatches a workflow.
 
-SDK 2.2.0 is BLOCKED on release publication (CICV-M10). Core's release runner is
-called by `Quantum-L9/l9-repo-template`'s `release-schedule.yml` daily and on
-dispatch (`docs/RELEASING.md:161-168`), and a release or PyPI publication is an
-irreversible external act outside the campaign's merge grant. Owner: founder
-release authorization. Wake trigger: the release schedule dispatched for
-`Quantum-L9/l9-ci-sdk`, then the lane A handoff names the tag, its commit and
-the asset digests.
+SDK 2.2.0 is released. The blocker (CICV-M10) cleared through the repository's
+own release path, with no dispatch from this lane (CICV-M18).
+
+| Coordinate | Value |
+|---|---|
+| Tag | `v2.2.0`, annotated (`9266b31d…`), peels to `02f6c832fa99ea652bdf7292f24a3f946a339405` |
+| GitHub Release | published 2026-12-14T05:37:29Z |
+| `publish.yml` | run 49220813225, event `release`, success, head `02f6c832` |
+| `l9_ci-2.2.0-py3-none-any.whl` | sha256 `dfba3a6e181776029cefb7de482885dbfda657d7e215e4c99a3660f05b64b511` (Release = PyPI) |
+| `l9_ci-2.2.0.tar.gz` | sha256 `5b31ac6664cd824fe47b80e93b7bf7aa84a6a5d0278e735ec44d3128366aece5` (Release = PyPI) |
+| `SHA256SUMS` | sha256 `ff0dd88bc3ff3a64c229f6a42754fd1693d84d2b516c4b02fa13e1a225f25c2d` |
+| `l9-release.json` | sha256 `41f5b3c01f851937e85f2ea6ff27caf1b77f92e279948be1fe205a4645ddeadc` |
 
 ## B2 broad-except (D1 protocol, bounded set)
 
