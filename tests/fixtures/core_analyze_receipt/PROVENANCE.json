@@ -1,0 +1,38 @@
+{
+  "description": "Genuine l9.core-analyze-receipt/v4 receipts, byte-identical to the l9-core-analyze-receipt.json file inside the named GitHub Actions artifact. Not edited. Negative cases in tests/integration/test_tests_observation.py are derived from these by in-memory mutation and are labeled as derived there.",
+  "fixtures": [
+    {
+      "file": "pass.github-49161992063-1.json",
+      "sha256": "390e55e7941fdfcd03976c73e397457704f2356ac666000d67bbef265e14461f",
+      "artifact_repository": "Quantum-L9/l9-ci-core",
+      "artifact_id": 16696939135,
+      "run_id": 49161992063,
+      "run_attempt": 1,
+      "subject_repository": "Quantum-L9/.github",
+      "tested_revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "verdict": "pass"
+    },
+    {
+      "file": "fail.cursor-governance-49136809789-1.json",
+      "sha256": "3211174e638f3506fdb8e74aed24a351e9700f92eba0471b717502ae2d41bdfb",
+      "artifact_repository": "Quantum-L9/Cursor-Governance",
+      "artifact_id": 16685811987,
+      "run_id": 49136809789,
+      "run_attempt": 1,
+      "subject_repository": "Quantum-L9/Cursor-Governance",
+      "tested_revision": "bf400ff475c2d483c34b653abccf66587b7ccba9",
+      "verdict": "fail"
+    },
+    {
+      "file": "incomplete.l9-ci-sdk-49185204241-1.json",
+      "sha256": "2b87885059a78a788c902ef29d7a1a49d110cda04e24fde742a9e15b26124bd4",
+      "artifact_repository": "Quantum-L9/l9-ci-sdk",
+      "artifact_id": 16705641975,
+      "run_id": 49185204241,
+      "run_attempt": 1,
+      "subject_repository": "Quantum-L9/l9-ci-sdk",
+      "tested_revision": "4fcddc144db11343b5eef6579e9064baa603113a",
+      "verdict": "incomplete"
+    }
+  ]
+}

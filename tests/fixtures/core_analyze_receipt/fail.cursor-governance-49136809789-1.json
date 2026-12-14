@@ -1,0 +1,243 @@
+{
+  "base": {
+    "reason": null,
+    "sha": "b96727f8ce1edd5e8e3a6a7f90975e8e1506003a",
+    "source": "pull_request.base.sha"
+  },
+  "class": "code",
+  "completeness": {
+    "collected": 1051,
+    "complete": false,
+    "declared_roots": [
+      "tests/**",
+      "**/tests/**",
+      "**/test_*.py",
+      "**/*_test.py",
+      "**/conftest.py"
+    ],
+    "empty_roots": [
+      "**/conftest.py"
+    ],
+    "expected": 12520,
+    "missing": 11469,
+    "missing_sample": [
+      "autonomy/tests/chaos/test_lease_identity.py::LeaseIdentityChaosContract::test_identity_swap_must_be_denied",
+      "autonomy/tests/negative/test_adapter_bypass.py::AdapterBypassTests::test_direct_tool_access_is_visible_in_config",
+      "autonomy/tests/test_claim_overlap.py::RegistryOverlapTest::test_child_file_blocks_parent_scope",
+      "autonomy/tests/test_claim_overlap.py::RegistryOverlapTest::test_disjoint_scopes_admit_concurrently",
+      "autonomy/tests/test_claim_overlap.py::RegistryOverlapTest::test_exact_opaque_key_still_blocks",
+      "autonomy/tests/test_claim_overlap.py::RegistryOverlapTest::test_parent_scope_blocks_child_file",
+      "autonomy/tests/test_claim_overlap.py::ResourceKeyOverlapTest::test_ambiguous_mutation_scope_fails_closed",
+      "autonomy/tests/test_claim_overlap.py::ResourceKeyOverlapTest::test_disjoint_sibling_files_do_not_conflict",
+      "autonomy/tests/test_claim_overlap.py::ResourceKeyOverlapTest::test_opaque_different_key_does_not_conflict",
+      "autonomy/tests/test_claim_overlap.py::ResourceKeyOverlapTest::test_opaque_identical_key_conflicts",
+      "autonomy/tests/test_claim_overlap.py::ResourceKeyOverlapTest::test_overlapping_glob_scope_conflicts",
+      "autonomy/tests/test_claim_overlap.py::ResourceKeyOverlapTest::test_parent_scope_and_child_file_conflict",
+      "autonomy/tests/test_claim_overlap.py::ResourceKeyOverlapTest::test_read_read_same_scope_does_not_conflict",
+      "autonomy/tests/test_claim_overlap.py::ResourceKeyOverlapTest::test_same_exact_path_conflicts",
+      "autonomy/tests/test_cursor_admission_binding.py::LeaseStatusLookupTests::test_lease_status_reflects_root_lease_state",
+      "autonomy/tests/test_cursor_admission_binding.py::SubagentTypeBindingTests::test_matching_or_absent_subagent_type_is_allowed",
+      "autonomy/tests/test_cursor_admission_binding.py::SubagentTypeBindingTests::test_mismatched_subagent_type_is_denied",
+      "autonomy/tests/test_cursor_admission_binding.py::VerifierIndependenceTests::test_independent_agent_is_admitted_with_the_subject_persisted",
+      "autonomy/tests/test_cursor_admission_binding.py::VerifierIndependenceTests::test_lease_manager_refuses_at_the_root_plane",
+      "autonomy/tests/test_cursor_admission_binding.py::VerifierIndependenceTests::test_non_judging_role_admission_carries_no_subject",
+      "autonomy/tests/test_cursor_admission_binding.py::VerifierIndependenceTests::test_producer_cannot_lease_verification_of_its_own_mutation",
+      "autonomy/tests/test_cursor_admission_binding.py::VerifierIndependenceTests::test_reviewer_is_independent_from_every_producer_in_the_chain",
+      "autonomy/tests/test_cursor_admission_binding.py::WritableScopeBindingTests::test_action_without_narrowing_persists_empty_action_scope",
+      "autonomy/tests/test_cursor_admission_binding.py::WritableScopeBindingTests::test_admission_persists_campaign_and_action_scope",
+      "autonomy/tests/test_cursor_host_bridge.py::AdmissionCreationTests::test_admission_requires_preexisting_root_authority",
+      "autonomy/tests/test_cursor_host_bridge.py::DeploymentReadinessAdmissionTests::test_blocked_receipt_denies",
+      "autonomy/tests/test_cursor_host_bridge.py::DeploymentReadinessAdmissionTests::test_invalid_digest_denies",
+      "autonomy/tests/test_cursor_host_bridge.py::DeploymentReadinessAdmissionTests::test_missing_receipt_denies",
+      "autonomy/tests/test_cursor_host_bridge.py::DeploymentReadinessAdmissionTests::test_ready_receipt_admits",
+      "autonomy/tests/test_cursor_host_bridge.py::DeploymentReadinessAdmissionTests::test_stale_digest_denies",
+      "autonomy/tests/test_cursor_host_bridge.py::MintAdmissionHelperTests::test_mint_helper_calls_create_admission",
+      "autonomy/tests/test_cursor_host_bridge.py::MintAdmissionHelperTests::test_mint_helper_is_not_a_second_store",
+      "autonomy/tests/test_cursor_host_bridge.py::PreToolUseBindTests::test_expired_admission_token_denied",
+      "autonomy/tests/test_cursor_host_bridge.py::PreToolUseBindTests::test_missing_root_lease_denied",
+      "autonomy/tests/test_cursor_host_bridge.py::PreToolUseBindTests::test_unknown_admission_token_denied",
+      "autonomy/tests/test_cursor_host_bridge.py::PreToolUseBindTests::test_valid_root_admission_allowed_and_single_use",
+      "autonomy/tests/test_cursor_host_bridge.py::SubagentStartBindTests::test_conflicting_subagent_reuse_denied",
+      "autonomy/tests/test_cursor_host_bridge.py::SubagentStartBindTests::test_revoked_lease_cannot_start",
+      "autonomy/tests/test_cursor_host_bridge.py::SubagentStartBindTests::test_start_requires_exact_tool_call_id_match",
+      "autonomy/tests/test_cursor_host_bridge.py::SubagentStartBindTests::test_start_without_pre_tool_use_binding_denied",
+      "autonomy/tests/test_cursor_result_contract.py::CursorResultContractTests::test_managed_roles_emit_l9_task_types",
+      "autonomy/tests/test_cursor_result_contract.py::CursorResultContractTests::test_mapped_role_gets_result_contract",
+      "autonomy/tests/test_cursor_result_contract.py::CursorResultContractTests::test_recon_maps_to_recon_report",
+      "autonomy/tests/test_cursor_result_contract.py::CursorResultContractTests::test_unmapped_role_has_no_result_contract",
+      "autonomy/tests/test_cursor_role_conformance.py::RoleVocabularyConformanceTests::test_adapter_result_kind_projects_the_bridge_vocabulary",
+      "autonomy/tests/test_cursor_role_conformance.py::RoleVocabularyConformanceTests::test_canonical_cursor_role_resolves_every_spelling",
+      "autonomy/tests/test_cursor_role_conformance.py::RoleVocabularyConformanceTests::test_roles_without_cursor_definition_keep_adapter_policy",
+      "autonomy/tests/test_cursor_role_conformance.py::RoleVocabularyConformanceTests::test_roles_yaml_schema_and_bridge_agree",
+      "autonomy/tests/test_cursor_role_conformance.py::RoleVocabularyConformanceTests::test_run_in_background_follows_roles_yaml",
+      "autonomy/tests/test_lease_heartbeat_renewal.py::LeaseHeartbeatRenewalTests::test_a_lease_can_outlive_its_initial_ttl_through_heartbeats"
+    ],
+    "partial": false,
+    "phase": "test-fast",
+    "reason": "11469 expected test(s) not collected; declared root(s) **/*_test.py contributed no collected test",
+    "scope": "full",
+    "status": "unscoped",
+    "uncovered_roots": [
+      "**/*_test.py"
+    ]
+  },
+  "core_sha": "afbaa1aab457683d71fa75f3dd9543b7eafaebed",
+  "errors": [],
+  "event": "pull_request",
+  "job": "analyze",
+  "matrix_id": "org-semgrep",
+  "mode": "shadow",
+  "obligations": [
+    {
+      "detail": "bf400ff475c2d483c34b653abccf66587b7ccba9",
+      "id": "revision_bound",
+      "status": "satisfied"
+    },
+    {
+      "detail": "selected suite full",
+      "id": "scope_recorded",
+      "status": "satisfied"
+    },
+    {
+      "detail": "11469 expected test(s) not collected; declared root(s) **/*_test.py contributed no collected test",
+      "id": "expected_derived",
+      "status": "satisfied"
+    },
+    {
+      "detail": "11469 expected test(s) not collected; declared root(s) **/*_test.py contributed no collected test",
+      "id": "collection_complete",
+      "status": "unsatisfied"
+    },
+    {
+      "detail": "the job or its test phase failed",
+      "id": "tests_passed",
+      "status": "unsatisfied"
+    }
+  ],
+  "phases": [
+    {
+      "counts": {
+        "collected": null,
+        "deselected": null,
+        "errored": null,
+        "executed": null,
+        "failed": null,
+        "partial": null,
+        "passed": null,
+        "reason": "no structured report: the phase ran no pytest or unittest session the report saw (it ran no tests, or ran them with another runner, such as node, a container or a custom unittest runner)",
+        "sessions": null,
+        "skipped": null,
+        "status": "unknown"
+      },
+      "phase": "setup",
+      "raw_report": null,
+      "report": "plugin",
+      "status": "pass"
+    },
+    {
+      "counts": {
+        "collected": null,
+        "deselected": null,
+        "errored": null,
+        "executed": null,
+        "failed": null,
+        "partial": null,
+        "passed": null,
+        "reason": "no structured report: the phase ran no pytest or unittest session the report saw (it ran no tests, or ran them with another runner, such as node, a container or a custom unittest runner)",
+        "sessions": null,
+        "skipped": null,
+        "status": "unknown"
+      },
+      "phase": "validate",
+      "raw_report": null,
+      "report": "plugin",
+      "status": "pass"
+    },
+    {
+      "counts": {
+        "collected": null,
+        "deselected": null,
+        "errored": null,
+        "executed": null,
+        "failed": null,
+        "partial": null,
+        "passed": null,
+        "reason": "no structured report: the phase ran no pytest or unittest session the report saw (it ran no tests, or ran them with another runner, such as node, a container or a custom unittest runner)",
+        "sessions": null,
+        "skipped": null,
+        "status": "unknown"
+      },
+      "phase": "check",
+      "raw_report": null,
+      "report": "plugin",
+      "status": "pass"
+    },
+    {
+      "counts": {
+        "collected": 1153,
+        "deselected": 0,
+        "errored": 0,
+        "executed": 1153,
+        "failed": 1,
+        "partial": false,
+        "passed": 1152,
+        "reason": null,
+        "sessions": 1,
+        "skipped": 0,
+        "status": "known"
+      },
+      "phase": "test-fast",
+      "raw_report": {
+        "bytes": 128499,
+        "file": "pytest-sessions-test-fast.jsonl",
+        "sha256": "4920da18d97f352aa824f1223185211f49c6bddb098736c357e6bb3912cbbe9f"
+      },
+      "report": "plugin",
+      "status": "fail"
+    }
+  ],
+  "phases_reason": null,
+  "raw_report": {
+    "expected_tests": {
+      "bytes": 2960081,
+      "file": "expected-tests.json",
+      "sha256": "6b02b2099362766e9fb35212b64f72a5b6cc1d79b97580c33765b76880d838f8"
+    },
+    "phases": {
+      "bytes": 489,
+      "file": "phases.json",
+      "sha256": "16759479b754df1dc9a4c2b2ef84ac836e74a4fe57d470efe2d9e333a1eaf1ac"
+    },
+    "test_scope": {
+      "bytes": 292,
+      "file": "test-scope.json",
+      "sha256": "bdb66e8c4a1d639f15950e76ce3a774edfda6d274a358f254940fe9876543f54"
+    }
+  },
+  "repository": "Quantum-L9/Cursor-Governance",
+  "requested_revision": "bf400ff475c2d483c34b653abccf66587b7ccba9",
+  "run_attempt": 1,
+  "run_id": 49136809789,
+  "schema": "l9.core-analyze-receipt/v4",
+  "selected_suite": {
+    "action": "full",
+    "phase": "test-fast",
+    "reason": "no test names the changed file skills/l9-plan/references/plan-workflow-pe-autonomy.md",
+    "scope_mode": "on",
+    "selected_files": 0,
+    "selection": null,
+    "total_files": 0
+  },
+  "tested_revision": "bf400ff475c2d483c34b653abccf66587b7ccba9",
+  "verdict": {
+    "contract_mode": "required",
+    "failure_kind": "command",
+    "job_status": "failure",
+    "omission_gate": null,
+    "repository_verification": "fail",
+    "result": "fail",
+    "verification_outcome": "success"
+  },
+  "workflow_blob": "fbc0c203c0edabc5f41086bb6cfe6aa611d6eef2",
+  "workflow_path": ".github/workflows/org-ci.yml"
+}

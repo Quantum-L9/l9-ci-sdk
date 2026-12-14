@@ -13,6 +13,7 @@ from l9_ci.commands.errors import emit_error
 from l9_ci.integration import (
     build_observation,
     project_mandatory_findings_observation,
+    project_tests_observation,
     validate_redaction,
 )
 from l9_ci.repository.git import inspect_git_repository, is_git_repository
@@ -69,6 +70,13 @@ def register_observation_commands(
     metadata.add_argument("--exclude-path", action="append")
     metadata.add_argument("--exclude-dir", action="append")
     metadata.set_defaults(handler=handle_project_repository_metadata)
+
+    # No --status, same reason: the status is derived from Core's Analyze
+    # receipt (l9.core-analyze-receipt/v4), never asserted by the caller.
+    tests = commands.add_parser("project-tests")
+    _add_common_execution_arguments(tests)
+    tests.add_argument("--input", required=True, type=Path)
+    tests.set_defaults(handler=handle_project_tests)
 
 
 def _add_common_execution_arguments(parser: argparse.ArgumentParser) -> None:
@@ -199,6 +207,31 @@ def handle_project_repository_metadata(args: argparse.Namespace) -> int:
         return emit_error(exc, output_format=OutputFormat(args.format))
     print(args.output)
     # As with sdk-validation: a `failed` verdict is a successful projection.
+    return int(ExitCode.SUCCESS)
+
+
+def handle_project_tests(args: argparse.Namespace) -> int:
+    try:
+        if not args.revision:
+            raise ValueError("--revision is required for observation project-tests")
+        source_path = None if args.input.is_absolute() else args.input.as_posix()
+        payload = project_tests_observation(
+            args.input,
+            repository=args.repository,
+            revision=args.revision,
+            configuration_digest=args.configuration_digest,
+            run_id=args.run_id,
+            attempt=args.attempt,
+            started_at=args.started_at,
+            completed_at=args.completed_at,
+            mode=args.mode,
+            source_path=source_path,
+        )
+        _write_output(args.output, payload)
+    except (ValueError, OSError) as exc:
+        return emit_error(exc, output_format=OutputFormat(args.format))
+    print(args.output)
+    # A `failed` or `error` observation is a successful projection.
     return int(ExitCode.SUCCESS)
 
 
