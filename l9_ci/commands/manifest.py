@@ -9,7 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from l9_ci.cli.exit_codes import ExitCode
-from l9_ci.repository.manifest import DEFAULT_MANIFEST_PATH, write_repository_manifest
+from l9_ci.repository.manifest import (
+    DEFAULT_MANIFEST_PATH,
+    GENERATOR_DECLARATION_PATH,
+    ManifestVerificationError,
+    verify_repository_manifest,
+    write_repository_manifest,
+)
 
 
 def _emit(payload: dict[str, Any]) -> None:
@@ -61,6 +67,27 @@ def _handle_check(args: argparse.Namespace) -> int:
     return int(ExitCode.GATE_FAILURE if changed else ExitCode.SUCCESS)
 
 
+def _handle_verify(args: argparse.Namespace) -> int:
+    """Run the repository's declared generator; never write; fail closed.
+
+    Exit 0 only when the generator reproduces the committed manifest byte for
+    byte; 1 when it does not (stale or absent manifest); 2 when there is no
+    evidence at all -- a missing or invalid declaration, or a generator that
+    failed. Nothing but a demonstrated match exits 0.
+    """
+    root = Path(args.repository_root)
+    try:
+        result = verify_repository_manifest(
+            root, declaration_path=Path(args.declaration)
+        )
+    except ManifestVerificationError as exc:
+        _emit({"verified": False, "error": str(exc)})
+        print(f"error: {exc}", file=sys.stderr)
+        return int(ExitCode.INVALID_ARGUMENTS)
+    _emit({"verified": result.reproduced, **result.to_dict()})
+    return int(ExitCode.SUCCESS if result.reproduced else ExitCode.GATE_FAILURE)
+
+
 def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--repository-root", default=".")
     parser.add_argument("--output", default=DEFAULT_MANIFEST_PATH.as_posix())
@@ -88,3 +115,14 @@ def register_manifest_commands(
     )
     _add_shared_arguments(check)
     check.set_defaults(handler=_handle_check)
+
+    verify = manifest_subparsers.add_parser(
+        "verify",
+        help=(
+            "run the repository's declared manifest generator and require it to "
+            "reproduce the committed manifest byte for byte (read-only)"
+        ),
+    )
+    verify.add_argument("--repository-root", default=".")
+    verify.add_argument("--declaration", default=GENERATOR_DECLARATION_PATH.as_posix())
+    verify.set_defaults(handler=_handle_verify)
