@@ -6,6 +6,40 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
+## 2.2.0 - 2026-12-14
+
+A minor release. It adds one CLI command and its public functions. No
+existing API, CLI, schema, artifact or rule text changes.
+
+### Added
+
+- **`l9-ci observation project-tests` projects `l9.tests` from Core's Analyze
+  receipt (#191, CICV-B1).** The command reads one `l9.core-analyze-receipt/v4`
+  and emits a revision-bound `l9.tests` observation. The receipt is validated
+  against a content-identical copy of Core's schema, carried in
+  `l9_ci/schemas/external/` with its provenance.
+  - The status is derived from the receipt, never supplied by the caller.
+  - `passed` only when Core's `pass` verdict agrees with the receipt's own
+    facts:
+    - every obligation is satisfied;
+    - collection is complete;
+    - the counts are known;
+    - at least one test executed;
+    - none failed or errored.
+  - `failed` only when the test phase itself failed.
+  - `skipped` when no test executed.
+  - `error` for every other receipt: incomplete, unknown or cancelled runs,
+    and job failures outside the test phase.
+  - The command refuses and writes no observation when:
+    - the repository, revision, run or attempt differs from the receipt;
+    - the receipt's requested and tested revisions differ;
+    - an attachment name is not relative;
+    - the receipt is invalid.
+  - Public API: `project_tests_observation`, `receipt_tests_status`,
+    `validate_core_analyze_receipt` (`l9_ci.integration`).
+  - Limitation: the receipt carries no timestamps, so `startedAt` and
+    `completedAt` come from the caller, as they do for every projector.
+
 ## 2.1.1 - 2026-12-12
 
 A patch release. No API, CLI, schema, artifact or rule-text change.

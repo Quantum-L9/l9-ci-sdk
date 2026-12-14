@@ -130,9 +130,18 @@ normalization; for `>= '3.12'` the two are equivalent.
 
 | work_id | status | exact_input_revision | output | negative_controls | residual |
 |---|---|---|---|---|---|
-| B1 | FIXED_AND_QUALIFIED (pending PR CI) | sdk `0ce94d7` | l9-ci-sdk #191 (supersedes #190) | derived negatives + mutation control run; Assurance e2e run | hosted wiring is lane A/C (Core must invoke `observation project-tests`); release/pin advance after merge |
-| B2-disposition | BLOCKED (decision) | sdk `0ce94d7` | — | NOT_RUN | CTO decision packet |
+| B1 | MERGED_PENDING_HOSTED | sdk `0ce94d7` | l9-ci-sdk #191 (supersedes #190) → `a007c4a3`; release 2.2.0 PR | derived negatives + mutation control run; Assurance e2e run | hosted wiring is lane A/C (Core must invoke `observation project-tests`); release/pin advance after merge |
+| B2-disposition | BLOCKED (CICV-D6: no new disposition transport tonight; projection keeps `open`) | sdk `0ce94d7` | — | NOT_RUN | authority question → founder (CTO morning report) |
 | B2-metadata | BLOCKED (owner) | sdk `0ce94d7` | — | NOT_RUN | manifest owner per repository |
 | B2-lint | BLOCKED (owner evidence) | core `a74d656` | — | NOT_RUN | Core typed lint record |
-| B3 | BLOCKED (decision: correction producer) | resolver `93c7da3`, intelligence `1c71bb3` | — | NOT_RUN | CTO decision packet; owners Resolver/Intelligence (lane B) once authorized |
-| DI#160 | VERIFIED_SATISFIED (ready to merge) | head `937d38f` | l9-ci-debt-intelligence #160 | pin read-back + lock check run | none |
+| B3 | AUTHORIZED, bounded (CICV-D7), awaiting lane D witness | resolver `93c7da3`, intelligence `1c71bb3` | — | NOT_RUN | CTO decision packet; owners Resolver/Intelligence (lane B) once authorized |
+| DI#160 | MERGED | head `937d38f` | l9-ci-debt-intelligence #160 → `d85fe7f3` | pin read-back + lock check run | none |
+
+## Release 2.2.0
+
+B1 reaches consumers only through a released SDK, and Core production is
+never pinned to an unreleased SDK (CICV-M3). The release follows the path
+#186 used: bump the version authority and every pin `test_version_alignment`
+enforces, and add a dated CHANGELOG section. Core's scheduled
+`release-runner.yml` (`.l9/release.json`) then creates the tag, the Release and
+its assets, and `publish.yml` uploads them. Nothing here dispatches a workflow.
