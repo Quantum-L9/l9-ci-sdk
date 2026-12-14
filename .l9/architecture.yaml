@@ -116,7 +116,7 @@ layers:
     responsibility:
       - command registration
       - public CLI composition
-    may_depend_on: [artifacts, capabilities, cli, gates, integration, pipeline, providers, repository, rulesets]
+    may_depend_on: [artifacts, capabilities, cli, gates, integration, pipeline, policy, providers, repository, rulesets]
   evaluation:
     package: l9_ci.evaluation
     responsibility:

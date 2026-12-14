@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from datetime import date
 from importlib.resources import files
 from pathlib import Path
@@ -18,10 +19,13 @@ import pytest
 import yaml
 from jsonschema import Draft202012Validator
 
+import l9_ci.__main__ as l9_main
 from l9_ci.artifacts import load_and_validate_bundle
 from l9_ci.gates import GateStatus, evaluate_gate
 from l9_ci.pipeline import SemgrepPipelineRequest, run_semgrep_pipeline
 from l9_ci.policy import FindingWaiverError, FindingWaiverLedger
+from l9_ci.integration import project_mandatory_findings_observation
+from l9_ci.integration.observation import validate_observation
 from l9_ci.policy.waivers import FindingDisposition, apply_waivers, source_sha256
 
 FIXTURES = Path("tests/fixtures/semgrep")
@@ -465,6 +469,270 @@ def test_the_schema_refuses_what_the_loader_refuses(entry: dict[str, Any]) -> No
         FindingWaiverLedger.from_dict(document)
 
 
+# --- Projection into l9.mandatory-findings (CICV-M49, master MC-A34) ----------
+#
+# Only existing l9.observation/v1 fields carry a reviewed disposition: the
+# finding's `disposition` takes an existing status and the evidence rides in the
+# opaque `metadata`. These witnesses drive the real CLI over a scanned bundle.
+
+SNAPSHOT_REVISION = "9af1a20" + "0" * 33
+
+
+def _scanned_bundle(tmp_path: Path) -> tuple[Path, Path]:
+    """A revision-bound bundle of the recorded finding, and its source root."""
+    root = _waived_tree(tmp_path / "repo").resolve()
+    output = tmp_path / "out" / "bundle.json"
+    run_semgrep_pipeline(
+        SemgrepPipelineRequest(
+            report_path=REPORT,
+            repository_root=root,
+            snapshot_id="snapshot-1",
+            SDK_version="2.0.0-test",
+            output_path=output,
+            provider_version="1.171.0",
+            policy_path=POLICY,
+            required=True,
+            generated_at="2026-11-21T00:00:00Z",
+            revision=SNAPSHOT_REVISION,
+        )
+    )
+    return output, root
+
+
+def _project(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *extra: str,
+) -> tuple[int, dict[str, Any] | None]:
+    bundle, _ = _scanned_bundle(tmp_path)
+    output = tmp_path / "observation.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "l9-ci",
+            "observation",
+            "project-mandatory-findings",
+            "--input",
+            str(bundle),
+            "--repository",
+            REPOSITORY,
+            "--configuration-digest",
+            "a" * 64,
+            "--run-id",
+            "1",
+            "--attempt",
+            "1",
+            "--started-at",
+            "2026-12-14T00:00:00Z",
+            "--completed-at",
+            "2026-12-14T00:00:01Z",
+            "--output",
+            str(output),
+            "--format",
+            "json",
+            *extra,
+        ],
+    )
+    code = l9_main.main()
+    payload = (
+        json.loads(output.read_text(encoding="utf-8")) if output.is_file() else None
+    )
+    return code, payload
+
+
+def _with_ledger(tmp_path: Path, *entries: dict[str, Any]) -> tuple[str, ...]:
+    ledger = _ledger(tmp_path / "central", *entries)
+    return (
+        "--waivers",
+        str(ledger),
+        "--repository-root",
+        str((tmp_path / "repo").resolve()),
+        "--waiver-date",
+        "2026-12-14",
+    )
+
+
+@pytest.mark.parametrize("disposition", ["resolved", "not-applicable", "accepted"])
+def test_the_observation_carries_each_disposition_with_its_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, disposition: str
+) -> None:
+    code, payload = _project(
+        tmp_path, monkeypatch, *_with_ledger(tmp_path, _disposed(disposition))
+    )
+    assert code == 0 and payload is not None
+    validate_observation(payload)
+    (finding,) = payload["findings"]
+    assert finding["disposition"] == disposition
+    assert finding["metadata"]["ledgerDisposition"] == {
+        "disposition": disposition,
+        "waiverId": "SDK-PROVIDER-SUBPROCESS-REQUEST-NAME",
+        "evidence": EVIDENCE[disposition],
+    }
+
+
+def test_without_a_ledger_the_observation_stays_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code, payload = _project(tmp_path, monkeypatch)
+    assert code == 0 and payload is not None
+    (finding,) = payload["findings"]
+    assert finding["disposition"] == "open"
+    assert "ledgerDisposition" not in finding["metadata"]
+
+
+def test_a_ledger_entry_without_a_disposition_stays_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code, payload = _project(tmp_path, monkeypatch, *_with_ledger(tmp_path, _entry()))
+    assert code == 0 and payload is not None
+    (finding,) = payload["findings"]
+    assert finding["disposition"] == "open"
+
+
+def test_an_expired_disposition_projects_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    args = list(_with_ledger(tmp_path, _disposed("accepted")))
+    args[-1] = "2027-02-22"
+    code, payload = _project(tmp_path, monkeypatch, *args)
+    assert code == 0 and payload is not None
+    assert payload["findings"][0]["disposition"] == "open"
+
+
+@pytest.mark.parametrize(
+    "entries",
+    [
+        (_entry(disposition="accepted"),),
+        (_entry(disposition="accepted", evidence=EVIDENCE["resolved"]),),
+        (_entry(disposition="wontfix", evidence=EVIDENCE["resolved"]),),
+        (
+            _disposed("resolved", id="SDK-RESOLVED"),
+            _disposed("accepted", id="SDK-ACCEPTED"),
+        ),
+    ],
+    ids=["missing-evidence", "accepted-without-residual-risk", "unknown", "conflict"],
+)
+def test_a_bad_ledger_writes_no_observation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    entries: tuple[dict[str, Any], ...],
+) -> None:
+    code, payload = _project(tmp_path, monkeypatch, *_with_ledger(tmp_path, *entries))
+    assert code != 0
+    assert payload is None
+
+
+def test_a_ledger_inside_the_repository_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = (tmp_path / "repo").resolve()
+    inside = _ledger(root / ".l9", _disposed("accepted"))
+    code, payload = _project(
+        tmp_path,
+        monkeypatch,
+        "--waivers",
+        str(inside),
+        "--repository-root",
+        str(root),
+    )
+    assert code != 0 and payload is None
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [("--repository-root", "."), ("--waiver-date", "2026-12-14")],
+    ids=["root-without-ledger", "date-without-ledger"],
+)
+def test_ledger_options_require_the_ledger(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra: tuple[str, ...]
+) -> None:
+    code, payload = _project(tmp_path, monkeypatch, *extra)
+    assert code != 0 and payload is None
+
+
+def test_a_ledger_requires_the_repository_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = _ledger(tmp_path / "central", _disposed("accepted"))
+    code, payload = _project(tmp_path, monkeypatch, "--waivers", str(ledger))
+    assert code != 0 and payload is None
+
+
+# The projector itself fails closed whatever its caller hands it.
+
+
+def _bundle_finding_id(tmp_path: Path) -> tuple[Any, str]:
+    bundle_path, _ = _scanned_bundle(tmp_path)
+    bundle = load_and_validate_bundle(bundle_path)
+    return bundle, bundle.findings[0].finding_id
+
+
+def _projected(bundle: Any, dispositions: dict[str, Any]) -> dict[str, Any]:
+    return project_mandatory_findings_observation(
+        bundle,
+        repository=REPOSITORY,
+        configuration_digest="a" * 64,
+        run_id="1",
+        attempt=1,
+        started_at="2026-12-14T00:00:00Z",
+        completed_at="2026-12-14T00:00:01Z",
+        dispositions=dispositions,
+    )
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        (
+            {
+                "disposition": "suppressed",
+                "waiverId": "W",
+                "evidence": EVIDENCE["resolved"],
+            },
+            "must be one of",
+        ),
+        ({"disposition": "open", "waiverId": "W", "evidence": {}}, "must be one of"),
+        (
+            {
+                "disposition": "accepted",
+                "waiverId": "W",
+                "evidence": EVIDENCE["not-applicable"],
+            },
+            "requires residual_risk",
+        ),
+        ({"disposition": "resolved", "waiverId": "W"}, "must carry exactly"),
+        (
+            {
+                "disposition": "resolved",
+                "waiverId": "",
+                "evidence": EVIDENCE["resolved"],
+            },
+            "waiverId",
+        ),
+    ],
+)
+def test_the_projector_refuses_a_malformed_disposition(
+    tmp_path: Path, entry: dict[str, Any], message: str
+) -> None:
+    bundle, finding_id = _bundle_finding_id(tmp_path)
+    with pytest.raises(ValueError, match=message):
+        _projected(bundle, {finding_id: entry})
+
+
+def test_the_projector_refuses_a_disposition_for_an_unknown_finding(
+    tmp_path: Path,
+) -> None:
+    bundle, _ = _bundle_finding_id(tmp_path)
+    entry = {
+        "disposition": "resolved",
+        "waiverId": "W",
+        "evidence": EVIDENCE["resolved"],
+    }
+    with pytest.raises(ValueError, match="does not hold"):
+        _projected(bundle, {"not-a-finding": entry})
+
+
 def test_a_disposition_is_recorded_for_an_unclassified_finding(tmp_path: Path) -> None:
     """Codex P2 on #200: a bundle without a policy has no classifications.
 
@@ -512,3 +780,62 @@ def test_conflicting_dispositions_are_refused_for_an_unclassified_finding(
             on=date.fromisoformat("2026-12-14"),
             source_digest=lambda finding: source_sha256(root, finding),
         )
+
+
+@pytest.mark.parametrize(
+    ("disposition", "evidence", "message"),
+    [
+        ("accepted", {"kind": "residual_risk"}, "exactly the evidence fields"),
+        (
+            "resolved",
+            {"kind": "resolution", "reference": "x"},
+            "exactly the evidence fields",
+        ),
+        (
+            "resolved",
+            {**EVIDENCE["resolved"], "extra": "x"},
+            "exactly the evidence fields",
+        ),
+        ("resolved", {**EVIDENCE["resolved"], "resolved_in": "main"}, "40-hex"),
+        (
+            "not-applicable",
+            {**EVIDENCE["not-applicable"], "rationale": " "},
+            "non-empty",
+        ),
+        ("accepted", {**EVIDENCE["accepted"], "residual_risk": ""}, "non-empty"),
+        ("accepted", {**EVIDENCE["accepted"], "reviewed_by": 7}, "non-empty"),
+        ("accepted", {**EVIDENCE["accepted"], "reviewed_on": "2026-13-40"}, "ISO date"),
+        ("accepted", {**EVIDENCE["accepted"], "reviewed_on": "yesterday"}, "ISO date"),
+    ],
+    ids=[
+        "accepted-kind-only",
+        "resolved-without-revision",
+        "extra-field",
+        "bad-revision",
+        "blank-rationale",
+        "blank-residual-risk",
+        "non-string-reviewer",
+        "impossible-date",
+        "not-a-date",
+    ],
+)
+def test_the_projector_validates_the_complete_evidence(
+    tmp_path: Path, disposition: str, evidence: dict[str, Any], message: str
+) -> None:
+    """Codex P2 on #200: the public projector bypasses the ledger loader.
+
+    It must refuse the same incomplete or malformed evidence the loader does,
+    before any finding's disposition changes.
+    """
+    bundle, finding_id = _bundle_finding_id(tmp_path)
+    entry = {"disposition": disposition, "waiverId": "W", "evidence": evidence}
+    with pytest.raises(ValueError, match=message):
+        _projected(bundle, {finding_id: entry})
+
+
+def test_the_projector_mirrors_the_ledger_dispositions() -> None:
+    """integration may not import policy, so it mirrors the table; keep them equal."""
+    from l9_ci.integration.observation import _LEDGER_EVIDENCE
+    from l9_ci.policy import LEDGER_DISPOSITIONS
+
+    assert dict(_LEDGER_EVIDENCE) == dict(LEDGER_DISPOSITIONS)

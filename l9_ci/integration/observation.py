@@ -269,6 +269,109 @@ def build_observation(
     return payload
 
 
+# Ledger disposition -> the evidence kind and exact evidence fields it requires
+# (l9.finding-waivers/v1, CICV WP4a). The statuses are existing
+# l9.observation/v1 disposition values; `open` is the absence of a ledger
+# disposition and `suppressed` is never set from a ledger. This mirrors
+# l9_ci.policy.LEDGER_DISPOSITIONS (integration may not import policy); a test
+# keeps the two identical. The projector re-validates the evidence in full, so
+# a direct caller cannot project a disposition the ledger loader would refuse.
+_LEDGER_EVIDENCE = {
+    "resolved": ("resolution", frozenset({"kind", "resolved_in", "reference"})),
+    "not-applicable": (
+        "not_applicable",
+        frozenset({"kind", "rationale", "reference"}),
+    ),
+    "accepted": (
+        "residual_risk",
+        frozenset(
+            {"kind", "residual_risk", "reviewed_by", "reviewed_on", "review_reference"}
+        ),
+    ),
+}
+_LEDGER_EVIDENCE_KINDS = {key: kind for key, (kind, _) in _LEDGER_EVIDENCE.items()}
+_REVISION = re.compile(r"^[0-9a-f]{40}$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _ledger_evidence(
+    finding_id: str, disposition: str, evidence: Mapping[str, Any]
+) -> dict[str, str]:
+    kind, fields = _LEDGER_EVIDENCE[disposition]
+    where = f"ledger disposition {disposition} for {finding_id}"
+    if evidence.get("kind") != kind:
+        raise ValueError(f"{where} requires {kind} evidence")
+    if set(evidence) != fields:
+        raise ValueError(
+            f"{where} requires exactly the evidence fields {sorted(fields)}"
+        )
+    values: dict[str, str] = {}
+    for key in sorted(fields):
+        value = evidence[key]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{where}: evidence {key} must be a non-empty string")
+        values[key] = value
+    if disposition == "resolved" and not _REVISION.fullmatch(values["resolved_in"]):
+        raise ValueError(f"{where}: resolved_in must be a 40-hex commit revision")
+    if disposition == "accepted":
+        reviewed_on = values["reviewed_on"]
+        try:
+            valid_date = bool(_ISO_DATE.fullmatch(reviewed_on)) and bool(
+                datetime.strptime(reviewed_on, "%Y-%m-%d")
+            )
+        except ValueError:
+            valid_date = False
+        if not valid_date:
+            raise ValueError(f"{where}: reviewed_on must be an ISO date (YYYY-MM-DD)")
+    return values
+
+
+def _ledger_dispositions(
+    dispositions: Mapping[str, Mapping[str, Any]], finding_ids: set[str]
+) -> dict[str, dict[str, Any]]:
+    reviewed: dict[str, dict[str, Any]] = {}
+    for finding_id, entry in sorted(dispositions.items()):
+        if finding_id not in finding_ids:
+            raise ValueError(
+                f"ledger disposition names finding {finding_id!r}, "
+                "which the bundle does not hold"
+            )
+        if not isinstance(entry, Mapping) or set(entry) != {
+            "disposition",
+            "waiverId",
+            "evidence",
+        }:
+            raise ValueError(
+                f"ledger disposition for {finding_id} must carry exactly "
+                "disposition, waiverId and evidence"
+            )
+        disposition = entry["disposition"]
+        if (
+            not isinstance(disposition, str)
+            or disposition not in _LEDGER_EVIDENCE_KINDS
+        ):
+            raise ValueError(
+                f"ledger disposition for {finding_id} must be one of "
+                f"{sorted(_LEDGER_EVIDENCE_KINDS)}, not {disposition!r}"
+            )
+        evidence = entry["evidence"]
+        if not isinstance(evidence, Mapping):
+            raise ValueError(
+                f"ledger disposition {disposition} for {finding_id} requires "
+                f"{_LEDGER_EVIDENCE_KINDS[disposition]} evidence"
+            )
+        values = _ledger_evidence(finding_id, disposition, evidence)
+        waiver_id = entry["waiverId"]
+        if not isinstance(waiver_id, str) or not waiver_id:
+            raise ValueError(f"ledger disposition for {finding_id} needs a waiverId")
+        reviewed[finding_id] = {
+            "disposition": disposition,
+            "waiverId": waiver_id,
+            "evidence": values,
+        }
+    return reviewed
+
+
 def project_mandatory_findings_observation(
     bundle: FindingBundle,
     *,
@@ -280,12 +383,23 @@ def project_mandatory_findings_observation(
     completed_at: str,
     mode: str | None = None,
     source_path: str | None = None,
+    dispositions: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Project a canonical FindingBundle into `l9.mandatory-findings`.
 
     All canonical findings are retained. Assurance owns the policy that decides
     which severities are mandatory. Findings with unknown or absent severity
     are rejected rather than silently downgraded.
+
+    ``dispositions`` maps a finding id to a reviewed ledger disposition
+    (CICV WP4a, operator ruling): ``{"disposition", "waiverId", "evidence"}``.
+    Only existing observation fields carry it: the finding's ``disposition``
+    takes one of the existing statuses ``resolved``, ``not-applicable`` or
+    ``accepted``, and the evidence goes in ``metadata.ledgerDisposition``. A
+    finding without an entry stays ``open``. Fails closed (``ValueError``) on
+    an entry for a finding the bundle does not hold, an unknown disposition,
+    or evidence whose kind does not match it -- ``accepted`` only with
+    reviewed ``residual_risk`` evidence.
 
     Known v0.1 limitation -- per-finding evidence lineage is not projected.
     `Finding` requires at least one `evidence_id` and enforces uniqueness, but
@@ -303,6 +417,9 @@ def project_mandatory_findings_observation(
         raise ValueError("FindingBundle must carry an exact revision for Assurance")
 
     classifications = {item.finding_id: item for item in bundle.classifications}
+    reviewed = _ledger_dispositions(
+        dispositions or {}, {finding.finding_id for finding in bundle.findings}
+    )
     projected: list[dict[str, Any]] = []
     error_count = len(bundle.provider_failures)
     warning_count = 0
@@ -341,6 +458,10 @@ def project_mandatory_findings_observation(
         classification = classifications.get(finding.finding_id)
         if classification is not None:
             item["metadata"]["classification"] = classification.to_dict()
+        ledger = reviewed.get(finding.finding_id)
+        if ledger is not None:
+            item["disposition"] = ledger["disposition"]
+            item["metadata"]["ledgerDisposition"] = ledger
         if finding.confidence is not None:
             item["metadata"]["confidence"] = finding.confidence.value
         if finding.locations:

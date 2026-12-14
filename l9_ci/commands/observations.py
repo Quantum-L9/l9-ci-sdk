@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as _dt
 import hashlib as _hashlib
 from pathlib import Path
 from typing import Any, Sequence
@@ -16,6 +17,8 @@ from l9_ci.integration import (
     project_tests_observation,
     validate_redaction,
 )
+from l9_ci.policy import FindingWaiverLedger, apply_waivers
+from l9_ci.policy.waivers import source_sha256 as waiver_source_sha256
 from l9_ci.repository.git import inspect_git_repository, is_git_repository
 from l9_ci.repository.manifest import (
     DEFAULT_MANIFEST_PATH,
@@ -49,6 +52,30 @@ def register_observation_commands(
     mandatory = commands.add_parser("project-mandatory-findings")
     _add_common_execution_arguments(mandatory)
     mandatory.add_argument("--input", required=True, type=Path)
+    # Reviewed ledger dispositions (CICV WP4a). The ledger is re-applied to the
+    # bundle's findings against the checked-out source, exactly as the scan
+    # applied it; the ledger must live outside the repository under analysis.
+    mandatory.add_argument(
+        "--waivers",
+        type=Path,
+        default=None,
+        help=(
+            "Central finding-waiver ledger (l9.finding-waivers/v1) whose reviewed "
+            "dispositions are projected; it must live outside --repository-root"
+        ),
+    )
+    mandatory.add_argument(
+        "--repository-root",
+        type=Path,
+        default=None,
+        help="Checked-out source the ledger's source digests are judged against",
+    )
+    mandatory.add_argument(
+        "--waiver-date",
+        type=_dt.date.fromisoformat,
+        default=None,
+        help="Day (YYYY-MM-DD) ledger expiry is judged on (default: today, UTC)",
+    )
     mandatory.set_defaults(handler=handle_project_mandatory_findings)
 
     # No --status here either, and for the same reason as `build`'s missing
@@ -124,6 +151,42 @@ def handle_build(args: argparse.Namespace) -> int:
     return int(ExitCode.SUCCESS)
 
 
+def _ledger_dispositions(
+    args: argparse.Namespace, bundle: Any
+) -> dict[str, dict[str, Any]]:
+    """Reviewed ledger dispositions for ``bundle``'s findings, by finding id."""
+    waivers = getattr(args, "waivers", None)
+    root = getattr(args, "repository_root", None)
+    if waivers is None:
+        if root is not None or getattr(args, "waiver_date", None) is not None:
+            raise ValueError("--repository-root and --waiver-date require --waivers")
+        return {}
+    if root is None:
+        raise ValueError("--waivers requires --repository-root")
+    root = root.resolve()
+    if waivers.resolve().is_relative_to(root):
+        raise ValueError(
+            "the waiver ledger must live outside the repository under analysis: "
+            "a consumer cannot dispose of its own findings"
+        )
+    application = apply_waivers(
+        bundle.findings,
+        bundle.classifications,
+        FindingWaiverLedger.load(waivers),
+        repository=args.repository,
+        on=args.waiver_date or _dt.datetime.now(tz=_dt.UTC).date(),
+        source_digest=lambda finding: waiver_source_sha256(root, finding),
+    )
+    return {
+        record.finding_id: {
+            "disposition": record.disposition,
+            "waiverId": record.waiver_id,
+            "evidence": dict(record.evidence),
+        }
+        for record in application.dispositions
+    }
+
+
 def handle_project_mandatory_findings(args: argparse.Namespace) -> int:
     try:
         bundle = load_and_validate_bundle(args.input)
@@ -142,6 +205,7 @@ def handle_project_mandatory_findings(args: argparse.Namespace) -> int:
             completed_at=args.completed_at,
             mode=args.mode,
             source_path=source_path,
+            dispositions=_ledger_dispositions(args, bundle),
         )
         _write_output(args.output, payload)
     except Exception as exc:

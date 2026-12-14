@@ -205,10 +205,23 @@ CLI:
         l9-ci observation project-mandatory-findings --input BUNDLE
         --repository OWNER/NAME --configuration-digest SHA256 --run-id RUN
         --attempt N --started-at TIME --completed-at TIME --output OBSERVATION
+        [--waivers LEDGER --repository-root DIR [--waiver-date YYYY-MM-DD]]
       description: >-
         Project all canonical FindingBundle findings into the
         l9.mandatory-findings observation. Assurance owns which severities are
-        mandatory and the resulting control decision.
+        mandatory and the resulting control decision. With a central
+        l9.finding-waivers/v1 ledger (outside the repository root), a reviewed
+        ledger disposition is projected onto its one finding using existing
+        l9.observation/v1 fields only: disposition becomes resolved,
+        not-applicable or accepted (accepted only with reviewed residual_risk
+        evidence), and the evidence and waiver id go in
+        metadata.ledgerDisposition. A finding without one stays open; a
+        malformed ledger, a disposition without its evidence, an unknown
+        disposition or conflicting dispositions for one finding fail closed.
+        Compatibility (CICV WP4a): additive. The ledger's disposition and
+        evidence are optional (l9.finding-waivers/v1 unchanged for existing
+        ledgers, COMPAT-002); the observation adds no field or status, so
+        Harness and Assurance accept it unchanged; no version bump.
     observation_project_tests:
       syntax: >-
         l9-ci observation project-tests --input RECEIPT
