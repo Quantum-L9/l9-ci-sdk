@@ -53,9 +53,9 @@ current.
 
 ### Decision
 
+- A repository declares how its manifest is produced in
   `.l9/repository-manifest.json` (`l9.repository-manifest-generator/v1`,
   published as `l9_ci/schemas/v1/repository-manifest-generator.schema.json`):
-  `.l9/repository-manifest.json` (`l9.repository-manifest-generator/v1`):
 
   ```json
   {"schema": "l9.repository-manifest-generator/v1",
