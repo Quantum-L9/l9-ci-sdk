@@ -22,6 +22,7 @@ from l9_ci.artifacts import load_and_validate_bundle
 from l9_ci.gates import GateStatus, evaluate_gate
 from l9_ci.pipeline import SemgrepPipelineRequest, run_semgrep_pipeline
 from l9_ci.policy import FindingWaiverError, FindingWaiverLedger
+from l9_ci.policy.waivers import FindingDisposition, apply_waivers, source_sha256
 
 FIXTURES = Path("tests/fixtures/semgrep")
 REPORT = FIXTURES / "report-sdk-provider-subprocess-injection.json"
@@ -269,3 +270,195 @@ def test_the_first_entry_validates_against_the_schema() -> None:
     document = {"schema": "l9.finding-waivers/v1", "waivers": [_entry()]}
     assert sorted(validator.iter_errors(document), key=str) == []
     assert FindingWaiverLedger.from_dict(document).waivers[0].owner == "L1/SDK"
+
+
+# --- Ledger dispositions (CICV WP4a-2, operator ruling; CICV-M47) -------------
+#
+# A ledger entry may record a reviewed disposition for its one finding, and only
+# with the evidence that disposition requires. These witnesses drive
+# ``apply_waivers`` directly over the recorded finding, so each one shows what
+# the ledger alone projects.
+
+REVISION = "7a980c93" + "0" * 32
+EVIDENCE: dict[str, dict[str, str]] = {
+    "resolved": {
+        "kind": "resolution",
+        "resolved_in": REVISION,
+        "reference": "Quantum-L9/l9-ci-sdk#999",
+    },
+    "not-applicable": {
+        "kind": "not_applicable",
+        "rationale": "argv is a fixed list; no shell is involved",
+        "reference": "docs/campaigns/ci-convergence-2026-12-13/lanes/CICV-B-SDK.md",
+    },
+    "accepted": {
+        "kind": "residual_risk",
+        "residual_risk": "a malformed rule name reaches semgrep argv only",
+        "reviewed_by": "L1/SDK",
+        "reviewed_on": "2026-12-14",
+        "review_reference": "Quantum-L9/l9-ci-sdk#998",
+    },
+}
+
+
+def _apply(tmp_path: Path, *entries: dict[str, Any], on: str = "2026-12-14"):  # type: ignore[no-untyped-def]
+    root = _waived_tree(tmp_path / "repo")
+    bundle = _run(tmp_path, ledger=None, root=root)
+    ledger = FindingWaiverLedger.load(_ledger(tmp_path / "central", *entries))
+    return apply_waivers(
+        bundle.findings,
+        bundle.classifications,
+        ledger,
+        repository=REPOSITORY,
+        on=date.fromisoformat(on),
+        source_digest=lambda finding: source_sha256(root, finding),
+    )
+
+
+def _disposed(disposition: str, **overrides: Any) -> dict[str, Any]:
+    return _entry(
+        disposition=disposition, evidence=dict(EVIDENCE[disposition]), **overrides
+    )
+
+
+@pytest.mark.parametrize("disposition", ["resolved", "not-applicable", "accepted"])
+def test_each_disposition_is_projected_with_its_evidence(
+    tmp_path: Path, disposition: str
+) -> None:
+    application = _apply(tmp_path, _disposed(disposition))
+    (record,) = application.dispositions
+    assert isinstance(record, FindingDisposition)
+    assert record.disposition == disposition
+    assert record.waiver_id == "SDK-PROVIDER-SUBPROCESS-REQUEST-NAME"
+    assert dict(record.evidence) == EVIDENCE[disposition]
+    (finding_id,) = [item.finding_id for item in application.classifications]
+    assert record.finding_id == finding_id
+
+
+def test_accepted_carries_reviewed_residual_risk(tmp_path: Path) -> None:
+    (record,) = _apply(tmp_path, _disposed("accepted")).dispositions
+    assert record.evidence["kind"] == "residual_risk"
+    assert record.evidence["residual_risk"]
+    assert record.evidence["reviewed_by"] == "L1/SDK"
+    assert record.evidence["reviewed_on"] == "2026-12-14"
+
+
+def test_a_finding_with_no_disposition_stays_open(tmp_path: Path) -> None:
+    application = _apply(tmp_path, _entry())
+    assert application.dispositions == ()
+    (classification,) = application.classifications
+    assert classification.waiver_id == "SDK-PROVIDER-SUBPROCESS-REQUEST-NAME"
+
+
+def test_an_expired_disposition_records_nothing(tmp_path: Path) -> None:
+    application = _apply(tmp_path, _disposed("accepted"), on="2027-02-22")
+    assert application.dispositions == ()
+
+
+@pytest.mark.parametrize("disposition", ["resolved", "not-applicable", "accepted"])
+def test_a_disposition_without_evidence_fails_closed(
+    tmp_path: Path, disposition: str
+) -> None:
+    ledger = _ledger(tmp_path / "central", _entry(disposition=disposition))
+    with pytest.raises(FindingWaiverError, match="together"):
+        FindingWaiverLedger.load(ledger)
+
+
+def test_evidence_without_a_disposition_fails_closed(tmp_path: Path) -> None:
+    ledger = _ledger(tmp_path / "central", _entry(evidence=EVIDENCE["resolved"]))
+    with pytest.raises(FindingWaiverError, match="together"):
+        FindingWaiverLedger.load(ledger)
+
+
+@pytest.mark.parametrize("disposition", ["resolved", "not-applicable", "accepted"])
+def test_missing_evidence_fields_fail_closed(tmp_path: Path, disposition: str) -> None:
+    for field in sorted(set(EVIDENCE[disposition]) - {"kind"}):
+        evidence = {k: v for k, v in EVIDENCE[disposition].items() if k != field}
+        ledger = _ledger(
+            tmp_path / f"central-{field}",
+            _entry(disposition=disposition, evidence=evidence),
+        )
+        with pytest.raises(FindingWaiverError, match="evidence must carry exactly"):
+            FindingWaiverLedger.load(ledger)
+
+
+@pytest.mark.parametrize(
+    ("disposition", "field", "value", "message"),
+    [
+        ("resolved", "resolved_in", "", "non-empty"),
+        ("resolved", "resolved_in", "main", "40-hex"),
+        ("not-applicable", "rationale", "  ", "non-empty"),
+        ("accepted", "residual_risk", "", "non-empty"),
+        ("accepted", "reviewed_by", "", "non-empty"),
+        ("accepted", "reviewed_on", "yesterday", "ISO date"),
+        ("accepted", "kind", "resolution", "kind must be"),
+    ],
+)
+def test_malformed_evidence_fails_closed(
+    tmp_path: Path, disposition: str, field: str, value: str, message: str
+) -> None:
+    evidence = {**EVIDENCE[disposition], field: value}
+    ledger = _ledger(
+        tmp_path / "central", _entry(disposition=disposition, evidence=evidence)
+    )
+    with pytest.raises(FindingWaiverError, match=message):
+        FindingWaiverLedger.load(ledger)
+
+
+def test_accepted_without_residual_risk_evidence_fails_closed(tmp_path: Path) -> None:
+    """Accepted cannot ride on another disposition's evidence."""
+    ledger = _ledger(
+        tmp_path / "central",
+        _entry(disposition="accepted", evidence=EVIDENCE["resolved"]),
+    )
+    with pytest.raises(FindingWaiverError, match="evidence must carry exactly"):
+        FindingWaiverLedger.load(ledger)
+
+
+@pytest.mark.parametrize("disposition", ["open", "suppressed", "wontfix", "", None])
+def test_an_unknown_disposition_fails_closed(
+    tmp_path: Path, disposition: str | None
+) -> None:
+    ledger = _ledger(
+        tmp_path / "central",
+        _entry(disposition=disposition, evidence=EVIDENCE["resolved"]),
+    )
+    with pytest.raises(FindingWaiverError, match="disposition must be one of"):
+        FindingWaiverLedger.load(ledger)
+
+
+def test_a_resolved_finding_cannot_become_accepted(tmp_path: Path) -> None:
+    resolved = _disposed("resolved", id="SDK-RESOLVED")
+    accepted = _disposed("accepted", id="SDK-ACCEPTED")
+    with pytest.raises(FindingWaiverError, match="conflicting dispositions"):
+        _apply(tmp_path, resolved, accepted)
+
+
+def test_disposition_entries_validate_against_the_schema() -> None:
+    schema = files("l9_ci").joinpath("schemas", "v1", "finding-waivers.schema.json")
+    validator = Draft202012Validator(json.loads(schema.read_text(encoding="utf-8")))
+    for disposition in EVIDENCE:
+        document = {
+            "schema": "l9.finding-waivers/v1",
+            "waivers": [_disposed(disposition)],
+        }
+        assert sorted(validator.iter_errors(document), key=str) == []
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        _entry(disposition="accepted"),
+        _entry(evidence=EVIDENCE["accepted"]),
+        _entry(disposition="accepted", evidence=EVIDENCE["resolved"]),
+        _entry(disposition="suppressed", evidence=EVIDENCE["resolved"]),
+        _entry(disposition="resolved", evidence={**EVIDENCE["resolved"], "extra": "x"}),
+    ],
+)
+def test_the_schema_refuses_what_the_loader_refuses(entry: dict[str, Any]) -> None:
+    schema = files("l9_ci").joinpath("schemas", "v1", "finding-waivers.schema.json")
+    validator = Draft202012Validator(json.loads(schema.read_text(encoding="utf-8")))
+    document = {"schema": "l9.finding-waivers/v1", "waivers": [entry]}
+    assert list(validator.iter_errors(document)) != []
+    with pytest.raises(FindingWaiverError):
+        FindingWaiverLedger.from_dict(document)
