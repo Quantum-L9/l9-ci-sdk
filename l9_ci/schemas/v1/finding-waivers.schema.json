@@ -7,7 +7,9 @@
   "additionalProperties": false,
   "required": ["schema", "waivers"],
   "properties": {
-    "schema": { "const": "l9.finding-waivers/v1" },
+    "schema": {
+      "const": "l9.finding-waivers/v1"
+    },
     "waivers": {
       "type": "array",
       "items": {
@@ -24,10 +26,22 @@
           "source_sha256"
         ],
         "properties": {
-          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" },
-          "owner": { "type": "string", "minLength": 1 },
-          "reason": { "type": "string", "minLength": 1 },
-          "created": { "type": "string", "format": "date" },
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "created": {
+            "type": "string",
+            "format": "date"
+          },
           "expires": {
             "description": "Last day the waiver applies; from the next day it stops applying automatically.",
             "type": "string",
@@ -42,9 +56,18 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$"
               },
-              "provider_id": { "type": "string", "minLength": 1 },
-              "provider_rule_id": { "type": "string", "minLength": 1 },
-              "path": { "type": "string", "minLength": 1 }
+              "provider_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provider_rule_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1
+              }
             }
           },
           "fingerprint": {
@@ -56,7 +79,136 @@
             "description": "SHA-256 of the exact source lines (start_line..end_line, '\\n'-joined) of the waived finding; an in-place code change stops the waiver from matching.",
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
+          },
+          "disposition": {
+            "description": "Reviewed disposition of the one finding (CICV WP4a). Given only with the evidence it requires; absent means the finding stays open.",
+            "enum": ["resolved", "not-applicable", "accepted"]
+          },
+          "evidence": {
+            "type": "object"
           }
+        },
+        "dependentRequired": {
+          "disposition": ["evidence"],
+          "evidence": ["disposition"]
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": ["disposition"],
+              "properties": {
+                "disposition": {
+                  "const": "resolved"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "$ref": "#/$defs/resolution"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": ["disposition"],
+              "properties": {
+                "disposition": {
+                  "const": "not-applicable"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "$ref": "#/$defs/notApplicable"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": ["disposition"],
+              "properties": {
+                "disposition": {
+                  "const": "accepted"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "$ref": "#/$defs/residualRisk"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "resolved_in", "reference"],
+      "properties": {
+        "kind": {
+          "const": "resolution"
+        },
+        "resolved_in": {
+          "description": "Full commit revision that removed the finding.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "reference": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "notApplicable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "rationale", "reference"],
+      "properties": {
+        "kind": {
+          "const": "not_applicable"
+        },
+        "rationale": {
+          "$ref": "#/$defs/text"
+        },
+        "reference": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "residualRisk": {
+      "description": "Reviewed residual-risk evidence; accepted is projected only with it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "residual_risk", "reviewed_by", "reviewed_on", "review_reference"],
+      "properties": {
+        "kind": {
+          "const": "residual_risk"
+        },
+        "residual_risk": {
+          "$ref": "#/$defs/text"
+        },
+        "reviewed_by": {
+          "$ref": "#/$defs/text"
+        },
+        "reviewed_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "review_reference": {
+          "$ref": "#/$defs/text"
         }
       }
     }
