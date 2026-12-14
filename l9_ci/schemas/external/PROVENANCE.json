@@ -1,0 +1,13 @@
+{
+  "description": "Upstream contracts the SDK consumes but does not own. Each file is a byte-identical copy of its owner's schema at the named revision; the owner stays authoritative (L9-OWNER-001). A change upstream is a new schema version and a new file here, never an edit.",
+  "schemas": [
+    {
+      "file": "core-analyze-receipt.v4.schema.json",
+      "contract": "l9.core-analyze-receipt/v4",
+      "owner": "Quantum-L9/l9-ci-core",
+      "source_path": ".l9/core-analyze-receipt.schema.json",
+      "source_revision": "a74d65624f6c35fd949bb138e0c076cfc9b2abeb",
+      "sha256": "1c12698f00e5267b1ec0c76fd04146d3055023d8b2a7ac164a3fd85e348b7311"
+    }
+  ]
+}

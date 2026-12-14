@@ -1,0 +1,184 @@
+{
+  "base": {
+    "reason": "the event does not describe the tested revision (a canary or nightly leg checks out another repository's head)",
+    "sha": null,
+    "source": null
+  },
+  "class": "code",
+  "completeness": {
+    "collected": 297,
+    "complete": true,
+    "declared_roots": [
+      ".claude/skills/l9-projection-admission/tests/**"
+    ],
+    "empty_roots": [],
+    "expected": 297,
+    "missing": 0,
+    "missing_sample": [],
+    "partial": false,
+    "phase": "validate",
+    "reason": null,
+    "scope": "full",
+    "status": "unscoped",
+    "uncovered_roots": []
+  },
+  "core_sha": "36f4b617f54529f5167212cf32a6c0d948608c1f",
+  "errors": [],
+  "event": "pull_request",
+  "job": "head",
+  "matrix_id": "canary-head-quantum-l9-github",
+  "mode": "off",
+  "obligations": [
+    {
+      "detail": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+      "id": "revision_bound",
+      "status": "satisfied"
+    },
+    {
+      "detail": "selected suite full",
+      "id": "scope_recorded",
+      "status": "satisfied"
+    },
+    {
+      "detail": "derived from the tested revision",
+      "id": "expected_derived",
+      "status": "satisfied"
+    },
+    {
+      "detail": "every expected test was collected",
+      "id": "collection_complete",
+      "status": "satisfied"
+    },
+    {
+      "detail": "the test phase passed with no failure or error",
+      "id": "tests_passed",
+      "status": "satisfied"
+    }
+  ],
+  "phases": [
+    {
+      "counts": {
+        "collected": null,
+        "deselected": null,
+        "errored": null,
+        "executed": null,
+        "failed": null,
+        "partial": null,
+        "passed": null,
+        "reason": "no structured report: the phase ran no pytest or unittest session the report saw (it ran no tests, or ran them with another runner, such as node, a container or a custom unittest runner)",
+        "sessions": null,
+        "skipped": null,
+        "status": "unknown"
+      },
+      "phase": "setup",
+      "raw_report": null,
+      "report": "plugin",
+      "status": "pass"
+    },
+    {
+      "counts": {
+        "collected": 763,
+        "deselected": 0,
+        "errored": 0,
+        "executed": 763,
+        "failed": 0,
+        "partial": false,
+        "passed": 763,
+        "reason": null,
+        "sessions": 1,
+        "skipped": 0,
+        "status": "known"
+      },
+      "phase": "validate",
+      "raw_report": {
+        "bytes": 111397,
+        "file": "pytest-sessions-validate.jsonl",
+        "sha256": "212d566ce9b2d12687699badf1f927fbc0994390602314dca332f6a09d2d10d0"
+      },
+      "report": "plugin",
+      "status": "pass"
+    },
+    {
+      "counts": {
+        "collected": null,
+        "deselected": null,
+        "errored": null,
+        "executed": null,
+        "failed": null,
+        "partial": null,
+        "passed": null,
+        "reason": "no structured report: the phase ran no pytest or unittest session the report saw (it ran no tests, or ran them with another runner, such as node, a container or a custom unittest runner)",
+        "sessions": null,
+        "skipped": null,
+        "status": "unknown"
+      },
+      "phase": "check",
+      "raw_report": null,
+      "report": "plugin",
+      "status": "pass"
+    },
+    {
+      "counts": {
+        "collected": null,
+        "deselected": null,
+        "errored": null,
+        "executed": null,
+        "failed": null,
+        "partial": null,
+        "passed": null,
+        "reason": "no structured report: the phase ran no pytest or unittest session the report saw (it ran no tests, or ran them with another runner, such as node, a container or a custom unittest runner)",
+        "sessions": null,
+        "skipped": null,
+        "status": "unknown"
+      },
+      "phase": "test",
+      "raw_report": null,
+      "report": "plugin",
+      "status": "pass"
+    }
+  ],
+  "phases_reason": null,
+  "raw_report": {
+    "expected_tests": {
+      "bytes": 47001,
+      "file": "expected-tests.json",
+      "sha256": "65ef23ce5a1a809d8fc461e30aff7b773983ce163261d262b34fd95b23582e32"
+    },
+    "phases": {
+      "bytes": 407,
+      "file": "phases.json",
+      "sha256": "ae4216e12e2b91de7717cdb23dbcf7ed859412986fea5dc49ba81ae655d827bc"
+    },
+    "test_scope": {
+      "bytes": 210,
+      "file": "test-scope.json",
+      "sha256": "635f53f3c275d7c27a53510b0bd9020aa90b6f494aa1e8f218f8aa7a804ce08d"
+    }
+  },
+  "repository": "Quantum-L9/.github",
+  "requested_revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+  "run_attempt": 1,
+  "run_id": 49161992063,
+  "schema": "l9.core-analyze-receipt/v4",
+  "selected_suite": {
+    "action": "full",
+    "phase": "test",
+    "reason": "event push is never scoped",
+    "scope_mode": "off",
+    "selected_files": null,
+    "selection": null,
+    "total_files": null
+  },
+  "tested_revision": "56e0bb2570e32f45c9df3828348212e1e48f4dcd",
+  "verdict": {
+    "contract_mode": "required",
+    "failure_kind": "none",
+    "job_status": "success",
+    "omission_gate": null,
+    "repository_verification": "pass",
+    "result": "pass",
+    "verification_outcome": "success"
+  },
+  "workflow_blob": "e9b4e6c684dbe449617c41ac015a480e5f157542",
+  "workflow_path": ".github/workflows/promotion-canary.yml"
+}
