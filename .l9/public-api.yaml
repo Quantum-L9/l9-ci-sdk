@@ -81,10 +81,12 @@ packages:
   l9_ci.policy:
     - ClassificationResult
     - FINDING_WAIVERS_SCHEMA
+    - FindingDisposition
     - FindingPolicy
     - FindingWaiver
     - FindingWaiverError
     - FindingWaiverLedger
+    - LEDGER_DISPOSITIONS
     - PolicyRule
     - WaiverApplication
     - apply_waivers
