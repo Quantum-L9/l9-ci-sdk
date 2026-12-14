@@ -198,6 +198,22 @@ CLI:
         Project all canonical FindingBundle findings into the
         l9.mandatory-findings observation. Assurance owns which severities are
         mandatory and the resulting control decision.
+    observation_project_tests:
+      syntax: >-
+        l9-ci observation project-tests --input RECEIPT
+        --repository OWNER/NAME --revision SHA --configuration-digest SHA256
+        --run-id RUN --attempt N --started-at TIME --completed-at TIME
+        --output OBSERVATION
+      description: >-
+        Project one Core l9.core-analyze-receipt/v4 (validated against a
+        content-identical copy of Core's schema, l9_ci/schemas/external) into the
+        l9.tests observation. The status is derived, never asserted: passed
+        only for a pass verdict whose receipt facts agree (every obligation
+        satisfied, collection complete, known counts, at least one test
+        executed, none failed); failed only for a failed test phase; skipped
+        when nothing executed; error otherwise (incomplete, unknown,
+        cancelled, non-test job failure). A receipt naming another repository,
+        run or revision, or that does not validate, raises.
 
 exit_codes:
   success: 0

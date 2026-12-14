@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 486
+Files: 495
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -140,6 +140,7 @@ Excluded directories: `memory-bank`
 - `docs/campaigns/ci-constellation-v4/SDK-REL-2/RELEASE_NOTES_v2.1.0.md`
 - `docs/campaigns/ci-constellation-v4/SDK-REL-2/SPEC.md`
 - `docs/campaigns/ci-constellation-v4/SDK-REL-2/l9_ci-2.1.0.cdx.json`
+- `docs/campaigns/ci-convergence-2026-12-13/lanes/CICV-B-SDK.md`
 - `docs/campaigns/ci-core-pec-2026-12/SDK-156/REPORT.md`
 - `docs/campaigns/ci-core-pec-2026-12/SDK-157C/REPORT.md`
 - `docs/campaigns/ci-core-pec-2026-12/cto-grants.json`
@@ -237,6 +238,7 @@ Excluded directories: `memory-bank`
 - `l9_ci/integration/projection.py`
 - `l9_ci/integration/redaction.py`
 - `l9_ci/integration/sarif.py`
+- `l9_ci/integration/tests_observation.py`
 - `l9_ci/integration/versioning.py`
 - `l9_ci/pipeline/__init__.py`
 - `l9_ci/pipeline/baseline.py`
@@ -287,6 +289,8 @@ Excluded directories: `memory-bank`
 - `l9_ci/rulesets/semgrep/scan-scope.yaml`
 - `l9_ci/rulesets/semgrep/scope.py`
 - `l9_ci/rulesets/semgrep/typescript/l9-baseline-security.yml`
+- `l9_ci/schemas/external/PROVENANCE.json`
+- `l9_ci/schemas/external/core-analyze-receipt.v4.schema.json`
 - `l9_ci/schemas/v1/agent-review-payload.schema.json`
 - `l9_ci/schemas/v1/attestation-envelope.schema.json`
 - `l9_ci/schemas/v1/capability-inventory.schema.json`
@@ -369,6 +373,10 @@ Excluded directories: `memory-bank`
 - `tests/evaluation/test_version_cache.py`
 - `tests/execution/test_profiles.py`
 - `tests/execution/test_selection.py`
+- `tests/fixtures/core_analyze_receipt/PROVENANCE.json`
+- `tests/fixtures/core_analyze_receipt/fail.cursor-governance-49136809789-1.json`
+- `tests/fixtures/core_analyze_receipt/incomplete.l9-ci-sdk-49185204241-1.json`
+- `tests/fixtures/core_analyze_receipt/pass.github-49161992063-1.json`
 - `tests/fixtures/semgrep/core-semgrep-policy-v4.json`
 - `tests/fixtures/semgrep/harvest/cursor/sample.pyfixture`
 - `tests/fixtures/semgrep/harvest/odoo/other_addon/data/bad_cron.xml`
@@ -442,6 +450,7 @@ Excluded directories: `memory-bank`
 - `tests/integration/test_repository_metadata_observation.py`
 - `tests/integration/test_sarif_projection.py`
 - `tests/integration/test_sdk_validation_observation.py`
+- `tests/integration/test_tests_observation.py`
 - `tests/integration/test_versioning.py`
 - `tests/invariants/test_ci_provider_invariants.py`
 - `tests/pipeline/test_baseline_classification.py`

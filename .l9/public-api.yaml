@@ -149,6 +149,9 @@ packages:
     - project_agent_review_payload
     - project_mandatory_findings_observation
     - project_sarif_log
+    - project_tests_observation
+    - receipt_tests_status
+    - validate_core_analyze_receipt
     - validate_observation
     - validate_record_counts
     - validate_redaction

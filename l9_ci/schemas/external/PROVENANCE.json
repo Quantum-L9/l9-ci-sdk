@@ -1,0 +1,14 @@
+{
+  "description": "Upstream contracts the SDK consumes but does not own. Each file is the owner's schema at the named revision, reformatted by this repository's Biome and otherwise unchanged: source_sha256 is the upstream file's bytes, canonical_sha256 the sha256 of its content as sorted-key compact JSON, which the copy must equal. The owner stays authoritative (L9-OWNER-001). A change upstream is a new schema version and a new file here, never an edit.",
+  "schemas": [
+    {
+      "file": "core-analyze-receipt.v4.schema.json",
+      "contract": "l9.core-analyze-receipt/v4",
+      "owner": "Quantum-L9/l9-ci-core",
+      "source_path": ".l9/core-analyze-receipt.schema.json",
+      "source_revision": "a74d65624f6c35fd949bb138e0c076cfc9b2abeb",
+      "source_sha256": "1c12698f00e5267b1ec0c76fd04146d3055023d8b2a7ac164a3fd85e348b7311",
+      "canonical_sha256": "139c23d9d08cd3686cad8a2fcdac9499af1062bb43010be3139c2779671c8cce"
+    }
+  ]
+}

@@ -18,6 +18,11 @@ from .observation import (
 )
 from .projection import project_agent_review_payload
 from .redaction import RedactionResult, validate_redaction
+from .tests_observation import (
+    project_tests_observation,
+    receipt_tests_status,
+    validate_core_analyze_receipt,
+)
 from .sarif import (
     SARIF_LOG_SUBSET_SCHEMA,
     SARIF_SCHEMA_URI,
@@ -49,6 +54,9 @@ __all__ = [
     "project_agent_review_payload",
     "project_mandatory_findings_observation",
     "project_sarif_log",
+    "project_tests_observation",
+    "receipt_tests_status",
+    "validate_core_analyze_receipt",
     "validate_observation",
     "validate_record_counts",
     "validate_redaction",
