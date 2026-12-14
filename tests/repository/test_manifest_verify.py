@@ -203,6 +203,46 @@ def test_invalid_declaration_fails_closed(
         verify_repository_manifest(tmp_path)
 
 
+@pytest.mark.parametrize("absolute", [True, False])
+def test_a_symlinked_manifest_path_is_refused_and_never_touched(
+    tmp_path: Path, absolute: bool
+) -> None:
+    """Codex P1 on #197: a symlinked parent must not lead the scratch copy back.
+
+    With ``linked`` pointing at the checkout's ``real`` directory, removing the
+    copy's manifest would delete the original. The path is refused before the
+    generator runs and the committed manifest is left exactly as it was.
+    """
+    root = tmp_path / "repo"
+    (root / "real").mkdir(parents=True)
+    original = root / "real" / "MANIFEST.md"
+    original.write_bytes(b"# committed\n")
+    (root / "linked").symlink_to(root / "real" if absolute else Path("real"))
+    _declare(
+        root,
+        {"kind": "command", "argv": [sys.executable, "-c", "pass"]},
+        manifest="linked/MANIFEST.md",
+    )
+
+    with pytest.raises(ManifestVerificationError, match="symlink"):
+        verify_repository_manifest(root)
+
+    assert original.read_bytes() == b"# committed\n"
+
+
+def test_a_symlinked_manifest_path_is_refused_for_the_sdk_generator(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    (root / "real").mkdir(parents=True)
+    (root / "real" / "MANIFEST.md").write_bytes(b"# committed\n")
+    (root / "linked").symlink_to(root / "real")
+    _declare(root, {"kind": "l9-ci-sdk"}, manifest="linked/MANIFEST.md")
+
+    with pytest.raises(ManifestVerificationError, match="symlink"):
+        verify_repository_manifest(root)
+
+
 def _cli(
     root: Path, capsys: pytest.CaptureFixture[str]
 ) -> tuple[int, dict[str, object]]:

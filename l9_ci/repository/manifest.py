@@ -323,6 +323,26 @@ def load_generator_declaration(
     )
 
 
+def _unlinked_path(base: Path, relative: str) -> Path:
+    """``base / relative``, refusing a path that passes through a symlink.
+
+    The manifest path is checked lexically when the declaration loads, but a
+    symlinked component can still point outside ``base``: in the scratch copy
+    (``copytree(..., symlinks=True)`` keeps links) it would point back into the
+    original checkout, so removing or reading the copy's manifest would touch
+    the tree under judgement. No component may be a symlink.
+    """
+    current = base
+    for part in Path(relative).parts:
+        current = current / part
+        if current.is_symlink():
+            raise ManifestVerificationError(
+                f"manifest path {relative} passes through the symlink "
+                f"{current.relative_to(base).as_posix()}; refusing to follow it"
+            )
+    return current
+
+
 def _sdk_generated(
     root: Path, declaration: GeneratorDeclaration, committed: bytes | None
 ) -> bytes:
@@ -349,7 +369,7 @@ def _command_generated(root: Path, declaration: GeneratorDeclaration) -> bytes:
         # Remove the committed manifest from the copy first: otherwise a
         # generator that writes nothing would leave the committed bytes in place
         # and "reproduce" them -- a pass with no evidence behind it.
-        (copy / declaration.manifest).unlink(missing_ok=True)
+        _unlinked_path(copy, declaration.manifest).unlink(missing_ok=True)
         try:
             completed = subprocess.run(
                 list(declaration.argv),
@@ -370,7 +390,7 @@ def _command_generated(root: Path, declaration: GeneratorDeclaration) -> bytes:
             raise ManifestVerificationError(
                 f"manifest generator exited {completed.returncode}"
             )
-        output = copy / declaration.manifest
+        output = _unlinked_path(copy, declaration.manifest)
         if not output.is_file():
             raise ManifestVerificationError(
                 f"manifest generator wrote no {declaration.manifest}"
@@ -392,7 +412,7 @@ def verify_repository_manifest(
     if not root.is_dir():
         raise ManifestVerificationError(f"repository root is not a directory: {root}")
     declaration = load_generator_declaration(root, declaration_path)
-    committed_path = root / declaration.manifest
+    committed_path = _unlinked_path(root, declaration.manifest)
     committed = committed_path.read_bytes() if committed_path.is_file() else None
     try:
         if declaration.kind == "l9-ci-sdk":
