@@ -93,26 +93,46 @@ Census (helper evidence, read-only):
 
 ## B3: one corrective-learning witness (P2)
 
-Inventory (helper evidence): the producer (`core-nightly-feedback.yml`) and the
-Resolver run and publish failure-only `l9.intelligence-feedback-event/v1`. Run
-49090148910 reported `published=20 failed=0`. Nothing emits a correction that
-links a fingerprint to a fix. The first missing link is therefore
-**Resolver → Intelligence correction**. Every later link is starved:
-- Intelligence's defense pack is empty (run 48408146939: "no
-  promotion-eligible candidate").
-- The LSP has nothing to serve.
-- PR Repair never reports back.
+Verified by reading the code and the GitHub runs (and backed by helper evidence):
 
-PR Repair #115 (CNV-11 witness, DO NOT MERGE) has not completed a repair: its
-Copilot findings were classified T4 `protected_file_violation`.
+| Link | State | Evidence |
+|---|---|---|
+| Failure log + revision → finding | EXISTS | Core `core-nightly-feedback.yml` (`workflow_run` on a failed scheduled sink) → Resolver `resolver-feedback.yml`. Runs 49090148910, 48955609573, 48852016204 and 48748715083 succeeded. |
+| Finding → accepted correction | **MISSING** (first missing link) | `resolver-feedback.yml:11-12`: "Nothing is repaired, rerun, or validated here; the event carries the contract's own 'did not happen' values". No component emits a record linking a failure fingerprint to a verified fix. `l9.corpus-correction/v1` only supersedes corpus records. `l9.historical-resolution-event/v1` marks every mined failure `historical_noncanonical`, so it never names a canonical rule (Intelligence `docs/evidence/INT-OUTCOME-BE-2026-12-09.md`). |
+| Correction → reusable intelligence | STARVED | `publish-defense-pack.yml` run 48408146939 failed: "no promotion-eligible candidate: the pack would be empty". |
+| Intelligence → LSP / pre-publication consumer | STARVED | The LSP reads only a signed defense pack (`packs/installer.py`). No workflow installs a pack before publication. |
+| PR Repair witness (#115) | NOT COMPLETED | CNV-11 branch-only witness, DO NOT MERGE. The Copilot findings were classified T4 `protected_file_violation` (they targeted `pr-repair.yml`, not the witness doc), so nothing was applied. The latest Copilot review, 6309933030, started no run. No mutation was made here. |
+
+Result: no failure → correction → retrieval → prevention chain can be evidenced
+end to end today. Building the correction producer would create new
+cross-component semantics (Resolver, Intelligence and PR Repair contracts).
+That is platform expansion, which B3 excludes, so it is routed as a decision
+packet. Measured avoidance: UNKNOWN (no evidence exists).
+
+Candidate deterministic witness, if the CTO authorizes a correction producer:
+l9-constellation-ingest's pip-audit lock gap. Core nightly sink run
+49089340838 logs "no uv.lock … the audit is incomplete", then the ratchet
+fails. The repair is one file and the negative control is reproducible. That
+repository is lane D's lease.
+
+## Debt Intelligence #160 (SDK 2.1.1 binding)
+
+Qualified at head `937d38f8bdf1fc7e95e01e763b39f11448a7ae65`, base
+`1c71bb33` (equal to current `main`), `mergeable_state: clean`. Every check
+passed or was skipped; there are no reviews and no threads. The specifier moves
+from a commit to tag `v2.1.1`. The tag peels to SDK `0ce94d7d…`, the commit
+`uv.lock` records. `locked_sdk_pin` (the only code path that reads the pin)
+returns `{'version': '2.1.1', 'revision': '0ce94d7d…'}`, and `uv lock --check`
+passes. The marker change (`python_version` → `python_full_version`) is uv's
+normalization; for `>= '3.12'` the two are equivalent.
 
 ## Acceptance ledger
 
 | work_id | status | exact_input_revision | output | negative_controls | residual |
 |---|---|---|---|---|---|
-| B1 | FIXED_AND_QUALIFIED (pending PR CI) | sdk `0ce94d7` | this PR | derived negatives + mutation control run; Assurance e2e run | hosted wiring is lane A/C (Core must invoke `observation project-tests`); release/pin advance after merge |
+| B1 | FIXED_AND_QUALIFIED (pending PR CI) | sdk `0ce94d7` | l9-ci-sdk #191 (supersedes #190) | derived negatives + mutation control run; Assurance e2e run | hosted wiring is lane A/C (Core must invoke `observation project-tests`); release/pin advance after merge |
 | B2-disposition | BLOCKED (decision) | sdk `0ce94d7` | — | NOT_RUN | CTO decision packet |
 | B2-metadata | BLOCKED (owner) | sdk `0ce94d7` | — | NOT_RUN | manifest owner per repository |
 | B2-lint | BLOCKED (owner evidence) | core `a74d656` | — | NOT_RUN | Core typed lint record |
-| B3 | in progress | see inventory | — | NOT_RUN | first missing link above |
-| DI#160 | in progress | head `937d38f` | — | NOT_RUN | qualification |
+| B3 | BLOCKED (decision: correction producer) | resolver `93c7da3`, intelligence `1c71bb3` | — | NOT_RUN | CTO decision packet; owners Resolver/Intelligence (lane B) once authorized |
+| DI#160 | VERIFIED_SATISFIED (ready to merge) | head `937d38f` | l9-ci-debt-intelligence #160 | pin read-back + lock check run | none |
