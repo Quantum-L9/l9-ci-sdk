@@ -415,10 +415,11 @@ def test_accepted_without_residual_risk_evidence_fails_closed(tmp_path: Path) ->
         FindingWaiverLedger.load(ledger)
 
 
-@pytest.mark.parametrize("disposition", ["open", "suppressed", "wontfix", "", None])
-def test_an_unknown_disposition_fails_closed(
-    tmp_path: Path, disposition: str | None
-) -> None:
+@pytest.mark.parametrize(
+    "disposition",
+    ["open", "suppressed", "wontfix", "", None, ["resolved"], {"resolved": 1}, 1],
+)
+def test_an_unknown_disposition_fails_closed(tmp_path: Path, disposition: Any) -> None:
     ledger = _ledger(
         tmp_path / "central",
         _entry(disposition=disposition, evidence=EVIDENCE["resolved"]),

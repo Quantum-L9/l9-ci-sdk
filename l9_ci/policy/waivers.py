@@ -251,7 +251,7 @@ def _disposition(
             f"{where}: disposition and evidence must be given together"
         )
     disposition = entry["disposition"]
-    if disposition not in LEDGER_DISPOSITIONS:
+    if not isinstance(disposition, str) or disposition not in LEDGER_DISPOSITIONS:
         raise FindingWaiverError(
             f"{where}: disposition must be one of {sorted(LEDGER_DISPOSITIONS)}, "
             f"not {disposition!r}"
