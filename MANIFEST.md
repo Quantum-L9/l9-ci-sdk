@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 495
+Files: 496
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -480,6 +480,7 @@ Excluded directories: `memory-bank`
 - `tests/repository/test_enumerator.py`
 - `tests/repository/test_git_env_isolation.py`
 - `tests/repository/test_manifest.py`
+- `tests/repository/test_manifest_verify.py`
 - `tests/repository/test_pr_test_coverage.py`
 - `tests/repository/test_snapshot.py`
 - `tests/rulesets/test_gitleaks_fixture_fingerprints.py`

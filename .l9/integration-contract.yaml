@@ -164,6 +164,17 @@ CLI:
       syntax: >-
         l9-ci manifest check --repository-root ROOT --output MANIFEST
         [--tracked-only] [--exclude-path PATH] [--exclude-dir DIR]
+    manifest_verify:
+      syntax: >-
+        l9-ci manifest verify --repository-root ROOT
+        [--declaration .l9/repository-manifest.json]
+      description: >-
+        Read-only. Run the generator the repository declares
+        (l9.repository-manifest-generator/v1: the SDK generator, or the
+        repository's own argv command, run in a scratch copy) and require it to
+        reproduce the committed manifest byte for byte. Exit 0 only on a match;
+        1 when stale or absent; 2 when there is no declaration, the declaration
+        is invalid, or the generator fails (fail closed, never a pass).
     gate_evaluate:
       syntax: >-
         l9-ci gate evaluate --bundle BUNDLE [--output GATE_RESULT]
