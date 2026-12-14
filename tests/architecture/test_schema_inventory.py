@@ -23,6 +23,7 @@ EXPECTED_SCHEMAS = {
     "semgrep-scan-scope.schema.json",
     "finding-waivers.schema.json",
     "semgrep-consumer-rulepack-evidence.schema.json",
+    "repository-manifest-generator.schema.json",
 }
 
 

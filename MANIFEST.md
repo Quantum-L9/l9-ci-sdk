@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 496
+Files: 497
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -306,6 +306,7 @@ Excluded directories: `memory-bank`
 - `l9_ci/schemas/v1/policy-observation.schema.json`
 - `l9_ci/schemas/v1/promotion-policy.schema.json`
 - `l9_ci/schemas/v1/provider-failure.schema.json`
+- `l9_ci/schemas/v1/repository-manifest-generator.schema.json`
 - `l9_ci/schemas/v1/repository-snapshot.schema.json`
 - `l9_ci/schemas/v1/rulepack-composition.schema.json`
 - `l9_ci/schemas/v1/sarif-log.schema.json`

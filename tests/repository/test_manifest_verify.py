@@ -18,9 +18,14 @@ import pytest
 
 from l9_ci.commands.manifest import _handle_verify
 from l9_ci.repository.manifest import (
+    DEFAULT_GENERATOR_TIMEOUT_SECONDS,
     GENERATOR_DECLARATION_PATH,
+    GENERATOR_DECLARATION_SCHEMA,
+    GENERATOR_KINDS,
+    MAX_GENERATOR_TIMEOUT_SECONDS,
     ManifestVerificationError,
     build_repository_manifest,
+    load_generator_declaration,
     verify_repository_manifest,
 )
 
@@ -201,6 +206,132 @@ def test_invalid_declaration_fails_closed(
 
     with pytest.raises(ManifestVerificationError):
         verify_repository_manifest(tmp_path)
+
+
+# --- The published declaration schema agrees with the loader (#197, CICV-M49) --
+
+_SCHEMA_ID = "l9.repository-manifest-generator/v1"
+_VALID_DECLARATIONS = [
+    {
+        "schema": _SCHEMA_ID,
+        "manifest": "MANIFEST.md",
+        "generator": {"kind": "l9-ci-sdk"},
+    },
+    {
+        "schema": _SCHEMA_ID,
+        "manifest": "docs/MANIFEST.md",
+        "generator": {"kind": "l9-ci-sdk", "tracked_only": False},
+    },
+    {
+        "schema": _SCHEMA_ID,
+        "manifest": "MANIFEST.md",
+        "generator": {"kind": "command", "argv": ["make", "manifest"]},
+    },
+    {
+        "schema": _SCHEMA_ID,
+        "manifest": "MANIFEST.md",
+        "generator": {
+            "kind": "command",
+            "argv": [".venv/bin/l9-ci", "manifest"],
+            "timeout_seconds": 900,
+        },
+    },
+]
+
+
+def _command(**generator: object) -> dict[str, object]:
+    return {
+        "schema": _SCHEMA_ID,
+        "manifest": "MANIFEST.md",
+        "generator": {"kind": "command", "argv": ["make", "manifest"], **generator},
+    }
+
+
+def _at(manifest: str) -> dict[str, object]:
+    return {
+        "schema": _SCHEMA_ID,
+        "manifest": manifest,
+        "generator": {"kind": "l9-ci-sdk"},
+    }
+
+
+_INVALID_DECLARATIONS = {
+    "no-schema": {"manifest": "MANIFEST.md", "generator": {"kind": "l9-ci-sdk"}},
+    "wrong-schema": {**_at("MANIFEST.md"), "schema": "wrong"},
+    "no-generator": {"schema": _SCHEMA_ID, "manifest": "MANIFEST.md"},
+    "absolute-path": _at("/MANIFEST.md"),
+    "parent-segment": _at("../MANIFEST.md"),
+    "inner-parent-segment": _at("docs/../MANIFEST.md"),
+    "backslash": _at("docs\\MANIFEST.md"),
+    "empty-path": _at(""),
+    "unknown-kind": {**_at("MANIFEST.md"), "generator": {"kind": "shell"}},
+    "sdk-extra-field": {
+        **_at("MANIFEST.md"),
+        "generator": {"kind": "l9-ci-sdk", "argv": ["x"]},
+    },
+    "tracked-only-string": {
+        **_at("MANIFEST.md"),
+        "generator": {"kind": "l9-ci-sdk", "tracked_only": "yes"},
+    },
+    "argv-string": _command(argv="make manifest"),
+    "argv-empty": _command(argv=[]),
+    "argv-empty-item": _command(argv=["make", ""]),
+    "timeout-zero": _command(timeout_seconds=0),
+    "timeout-too-long": _command(timeout_seconds=901),
+    "timeout-bool": _command(timeout_seconds=True),
+    "extra-top-level": {**_at("MANIFEST.md"), "extra": True},
+}
+
+
+def _schema_validator():  # type: ignore[no-untyped-def]
+    from importlib.resources import files
+
+    from jsonschema import Draft202012Validator
+
+    schema = files("l9_ci").joinpath(
+        "schemas", "v1", "repository-manifest-generator.schema.json"
+    )
+    document = json.loads(schema.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(document)
+    return Draft202012Validator(document)
+
+
+@pytest.mark.parametrize("document", _VALID_DECLARATIONS)
+def test_valid_declarations_pass_schema_and_loader(
+    tmp_path: Path, document: dict[str, object]
+) -> None:
+    assert list(_schema_validator().iter_errors(document)) == []
+    path = tmp_path / GENERATOR_DECLARATION_PATH
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(document), encoding="utf-8")
+    assert load_generator_declaration(tmp_path).manifest == document["manifest"]
+
+
+@pytest.mark.parametrize(
+    "document", list(_INVALID_DECLARATIONS.values()), ids=list(_INVALID_DECLARATIONS)
+)
+def test_the_schema_refuses_what_the_loader_refuses(
+    tmp_path: Path, document: dict[str, object]
+) -> None:
+    assert list(_schema_validator().iter_errors(document)) != []
+    path = tmp_path / GENERATOR_DECLARATION_PATH
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ManifestVerificationError):
+        load_generator_declaration(tmp_path)
+
+
+def test_the_schema_names_the_loader_constants() -> None:
+    schema = _schema_validator().schema
+    assert schema["properties"]["schema"]["const"] == GENERATOR_DECLARATION_SCHEMA
+    command = schema["$defs"]["commandGenerator"]["properties"]["timeout_seconds"]
+    assert command["maximum"] == MAX_GENERATOR_TIMEOUT_SECONDS
+    assert command["default"] == DEFAULT_GENERATOR_TIMEOUT_SECONDS
+    kinds = {
+        schema["$defs"][name]["properties"]["kind"]["const"]
+        for name in ("sdkGenerator", "commandGenerator")
+    }
+    assert kinds == set(GENERATOR_KINDS)
 
 
 @pytest.mark.parametrize("absolute", [True, False])

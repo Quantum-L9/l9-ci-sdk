@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.quantum-l9.dev/l9-ci-sdk/v1/repository-manifest-generator.schema.json",
+  "title": "RepositoryManifestGenerator",
+  "description": "Repository manifest-generator declaration (l9.repository-manifest-generator/v1), committed at .l9/repository-manifest.json. The repository-metadata check runs exactly this generator and requires it to reproduce the committed manifest byte for byte; a repository is never converted to another format. A repository without a valid declaration fails closed (ADR 0009, Amendment 1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "manifest", "generator"],
+  "properties": {
+    "schema": {
+      "const": "l9.repository-manifest-generator/v1"
+    },
+    "manifest": {
+      "description": "Repository-relative path of the committed manifest: no leading /, no backslash, no .. segment.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)(?!(?:.*/)?\\.\\.(?:/|$)).+$"
+    },
+    "generator": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/sdkGenerator"
+        },
+        {
+          "$ref": "#/$defs/commandGenerator"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "sdkGenerator": {
+      "description": "The SDK's own manifest rendering, honouring the exclusions the committed manifest declares in its header.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "const": "l9-ci-sdk"
+        },
+        "tracked_only": {
+          "description": "List only git-tracked files (default true).",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "commandGenerator": {
+      "description": "The repository's own generator command, run without a shell in a scratch copy of the repository; it must write the manifest at the declared path.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "argv"],
+      "properties": {
+        "kind": {
+          "const": "command"
+        },
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 900,
+          "default": 300
+        }
+      }
+    }
+  }
+}
