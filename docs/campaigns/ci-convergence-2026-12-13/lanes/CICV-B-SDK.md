@@ -136,7 +136,7 @@ normalization; for `>= '3.12'` the two are equivalent.
 | B2-metadata | BLOCKED (owner) | sdk `0ce94d7` | — | NOT_RUN | manifest owner per repository |
 | B2-lint | BLOCKED (owner evidence) | core `a74d656` | — | NOT_RUN | Core typed lint record |
 | B2-broad-except | FIXED_AND_QUALIFIED, merged (bounded set) | resolver `93c7da3`, intelligence `d85fe7f3` | l9-ci-debt-resolver #111 → `fb7cf9b2`; l9-ci-debt-intelligence #164 → `6a2e10ba` | each new test fails on the unpatched code; successor scan run | remaining reviewed sites classified (see B2 broad-except below) |
-| B3 | VERIFIED to candidate compilation; BLOCKED at promotion | intelligence `6a2e10ba` | offline local corpus (see B3 witness) | churn, failed head CI and wrong first parent all run | promotion threshold: corpus recurrence and scope breadth (owner Intelligence / fleet ingest); hosted corpus read-back UNKNOWN |
+| B3 | VERIFIED to candidate compilation (offline) + hosted successor (sink 49248398464); BLOCKED at promotion | intelligence `6a2e10ba` | offline local corpus; hosted sink job 151512198334 (2 → 1 findings) | churn, failed head CI and wrong first parent all run | promotion threshold: corpus recurrence and scope breadth (owner Intelligence / fleet ingest); hosted corpus read-back UNKNOWN |
 | DI#160 | MERGED | head `937d38f` | l9-ci-debt-intelligence #160 → `d85fe7f3` | pin read-back + lock check run | none |
 
 ## Release 2.2.0
@@ -205,6 +205,27 @@ only. Nothing was written to a hosted store.
   - churn pair: 0 events;
   - head CI failed: `new_failure`, never `clean_verified`;
   - wrong first parent: refused (`BundleAttributionError`).
+- Hosted subsequent result (CICV-M22): Core nightly-sink run 49248398464
+  (schedule, 2026-12-14T08:52:51Z, Core `b47e057d`, every leg green).
+  - Debt-intelligence leg: job 151512198334, at DI `adffdabf` (= `6a2e10ba`
+    plus #165).
+  - Its semgrep bundle (artifact 16732936600, SDK 2.1.1) carries 1
+    `L9-PYTHON-BROAD-EXCEPT` finding (`crypto.py:157`).
+  - The previous scheduled run 49089340838 (job 151002135966, DI `1c71bb33`,
+    artifact 16666066451) carried 2 (`crypto.py:40,152`).
+  - So the hosted sink independently observes the repair persisting.
+  - The 12-13 leg's failure was Biome formatting ("File content differs from
+    formatting output"). That is unrelated to this rule, which is shadow and
+    INFO severity, so the leg turning green is not attributed to the
+    correction.
+- Hosted vs offline:
+
+  | Link | Evidence |
+  |---|---|
+  | Failure, correction and successor revision | hosted (merged PR, its head CI, the sink bundles) |
+  | Attribution, corpus admission, analytics and candidate compilation | offline replay into a local corpus |
+  | Hosted corpus read-back | UNKNOWN |
+  | Prevention (LSP pack) | not reached |
 - Missing link: promotion (threshold 4.0).
   - With repair_success and false_positive_safety at 5, a score of 4.0 needs
     0.3·recurrence + 0.2·scope_breadth ≥ 2.25, which still holds with effort
