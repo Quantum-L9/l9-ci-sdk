@@ -463,3 +463,52 @@ def test_the_schema_refuses_what_the_loader_refuses(entry: dict[str, Any]) -> No
     assert list(validator.iter_errors(document)) != []
     with pytest.raises(FindingWaiverError):
         FindingWaiverLedger.from_dict(document)
+
+
+def test_a_disposition_is_recorded_for_an_unclassified_finding(tmp_path: Path) -> None:
+    """Codex P2 on #200: a bundle without a policy has no classifications.
+
+    Its reviewed dispositions must still be recorded, matched against every
+    finding rather than only the classified ones.
+    """
+    root = _waived_tree(tmp_path / "repo")
+    bundle = _run(tmp_path, ledger=None, root=root)
+    ledger = FindingWaiverLedger.load(
+        _ledger(tmp_path / "central", _disposed("accepted"))
+    )
+    application = apply_waivers(
+        bundle.findings,
+        (),
+        ledger,
+        repository=REPOSITORY,
+        on=date.fromisoformat("2026-12-14"),
+        source_digest=lambda finding: source_sha256(root, finding),
+    )
+    assert application.classifications == ()
+    (record,) = application.dispositions
+    assert record.disposition == "accepted"
+    assert record.finding_id == bundle.findings[0].finding_id
+    assert not any("matched no finding" in item for item in application.limitations)
+
+
+def test_conflicting_dispositions_are_refused_for_an_unclassified_finding(
+    tmp_path: Path,
+) -> None:
+    root = _waived_tree(tmp_path / "repo")
+    bundle = _run(tmp_path, ledger=None, root=root)
+    ledger = FindingWaiverLedger.load(
+        _ledger(
+            tmp_path / "central",
+            _disposed("resolved", id="SDK-RESOLVED"),
+            _disposed("accepted", id="SDK-ACCEPTED"),
+        )
+    )
+    with pytest.raises(FindingWaiverError, match="conflicting dispositions"):
+        apply_waivers(
+            bundle.findings,
+            (),
+            ledger,
+            repository=REPOSITORY,
+            on=date.fromisoformat("2026-12-14"),
+            source_digest=lambda finding: source_sha256(root, finding),
+        )

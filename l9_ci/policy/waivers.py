@@ -379,22 +379,21 @@ def apply_waivers(
     matched: set[str] = set()
     result: list[FindingClassification] = []
     dispositions: list[FindingDisposition] = []
-    for classification in classifications:
-        finding = by_id.get(classification.finding_id)
-        digest = source_digest(finding) if finding is not None else None
-        hits = [
-            item
-            for item in active
-            if finding is not None and item.matches(finding, repository, digest)
+    hits_by_finding: dict[str, list[FindingWaiver]] = {}
+    for finding_id, finding in sorted(by_id.items()):
+        digest = source_digest(finding)
+        hits_by_finding[finding_id] = [
+            item for item in active if item.matches(finding, repository, digest)
         ]
-        hit = hits[0] if hits else None
-        if hit is not None:
-            matched.add(hit.waiver_id)
+    # Dispositions are matched against every finding, whether or not the bundle
+    # classified it: a bundle built without a finding policy has no
+    # classifications, and its reviewed dispositions must not silently vanish.
+    for finding_id, hits in hits_by_finding.items():
         recorded = [item for item in hits if item.disposition is not None]
         distinct = sorted({str(item.disposition) for item in recorded})
         if len(distinct) > 1:
             raise FindingWaiverError(
-                f"finding {classification.finding_id}: ledger entries "
+                f"finding {finding_id}: ledger entries "
                 f"{sorted(item.waiver_id for item in recorded)} record conflicting "
                 f"dispositions {distinct}; no disposition from them applies"
             )
@@ -403,12 +402,17 @@ def apply_waivers(
             matched.add(source.waiver_id)
             dispositions.append(
                 FindingDisposition(
-                    finding_id=classification.finding_id,
+                    finding_id=finding_id,
                     disposition=str(source.disposition),
                     waiver_id=source.waiver_id,
                     evidence=dict(source.evidence or {}),
                 )
             )
+    for classification in classifications:
+        hits = hits_by_finding.get(classification.finding_id, [])
+        hit = hits[0] if hits else None
+        if hit is not None:
+            matched.add(hit.waiver_id)
         if hit is not None and classification.mode is RuleMode.BLOCKING:
             result.append(
                 replace(
