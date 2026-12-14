@@ -731,3 +731,111 @@ def test_the_projector_refuses_a_disposition_for_an_unknown_finding(
     }
     with pytest.raises(ValueError, match="does not hold"):
         _projected(bundle, {"not-a-finding": entry})
+
+
+def test_a_disposition_is_recorded_for_an_unclassified_finding(tmp_path: Path) -> None:
+    """Codex P2 on #200: a bundle without a policy has no classifications.
+
+    Its reviewed dispositions must still be recorded, matched against every
+    finding rather than only the classified ones.
+    """
+    root = _waived_tree(tmp_path / "repo")
+    bundle = _run(tmp_path, ledger=None, root=root)
+    ledger = FindingWaiverLedger.load(
+        _ledger(tmp_path / "central", _disposed("accepted"))
+    )
+    application = apply_waivers(
+        bundle.findings,
+        (),
+        ledger,
+        repository=REPOSITORY,
+        on=date.fromisoformat("2026-12-14"),
+        source_digest=lambda finding: source_sha256(root, finding),
+    )
+    assert application.classifications == ()
+    (record,) = application.dispositions
+    assert record.disposition == "accepted"
+    assert record.finding_id == bundle.findings[0].finding_id
+    assert not any("matched no finding" in item for item in application.limitations)
+
+
+def test_conflicting_dispositions_are_refused_for_an_unclassified_finding(
+    tmp_path: Path,
+) -> None:
+    root = _waived_tree(tmp_path / "repo")
+    bundle = _run(tmp_path, ledger=None, root=root)
+    ledger = FindingWaiverLedger.load(
+        _ledger(
+            tmp_path / "central",
+            _disposed("resolved", id="SDK-RESOLVED"),
+            _disposed("accepted", id="SDK-ACCEPTED"),
+        )
+    )
+    with pytest.raises(FindingWaiverError, match="conflicting dispositions"):
+        apply_waivers(
+            bundle.findings,
+            (),
+            ledger,
+            repository=REPOSITORY,
+            on=date.fromisoformat("2026-12-14"),
+            source_digest=lambda finding: source_sha256(root, finding),
+        )
+
+
+@pytest.mark.parametrize(
+    ("disposition", "evidence", "message"),
+    [
+        ("accepted", {"kind": "residual_risk"}, "exactly the evidence fields"),
+        (
+            "resolved",
+            {"kind": "resolution", "reference": "x"},
+            "exactly the evidence fields",
+        ),
+        (
+            "resolved",
+            {**EVIDENCE["resolved"], "extra": "x"},
+            "exactly the evidence fields",
+        ),
+        ("resolved", {**EVIDENCE["resolved"], "resolved_in": "main"}, "40-hex"),
+        (
+            "not-applicable",
+            {**EVIDENCE["not-applicable"], "rationale": " "},
+            "non-empty",
+        ),
+        ("accepted", {**EVIDENCE["accepted"], "residual_risk": ""}, "non-empty"),
+        ("accepted", {**EVIDENCE["accepted"], "reviewed_by": 7}, "non-empty"),
+        ("accepted", {**EVIDENCE["accepted"], "reviewed_on": "2026-13-40"}, "ISO date"),
+        ("accepted", {**EVIDENCE["accepted"], "reviewed_on": "yesterday"}, "ISO date"),
+    ],
+    ids=[
+        "accepted-kind-only",
+        "resolved-without-revision",
+        "extra-field",
+        "bad-revision",
+        "blank-rationale",
+        "blank-residual-risk",
+        "non-string-reviewer",
+        "impossible-date",
+        "not-a-date",
+    ],
+)
+def test_the_projector_validates_the_complete_evidence(
+    tmp_path: Path, disposition: str, evidence: dict[str, Any], message: str
+) -> None:
+    """Codex P2 on #200: the public projector bypasses the ledger loader.
+
+    It must refuse the same incomplete or malformed evidence the loader does,
+    before any finding's disposition changes.
+    """
+    bundle, finding_id = _bundle_finding_id(tmp_path)
+    entry = {"disposition": disposition, "waiverId": "W", "evidence": evidence}
+    with pytest.raises(ValueError, match=message):
+        _projected(bundle, {finding_id: entry})
+
+
+def test_the_projector_mirrors_the_ledger_dispositions() -> None:
+    """integration may not import policy, so it mirrors the table; keep them equal."""
+    from l9_ci.integration.observation import _LEDGER_EVIDENCE
+    from l9_ci.policy import LEDGER_DISPOSITIONS
+
+    assert dict(_LEDGER_EVIDENCE) == dict(LEDGER_DISPOSITIONS)

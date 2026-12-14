@@ -269,15 +269,61 @@ def build_observation(
     return payload
 
 
-# Ledger disposition -> the evidence kind it requires (l9.finding-waivers/v1,
-# CICV WP4a). The statuses are existing l9.observation/v1 disposition values;
-# `open` is the absence of a ledger disposition and `suppressed` is never set
-# from a ledger.
-_LEDGER_EVIDENCE_KINDS = {
-    "resolved": "resolution",
-    "not-applicable": "not_applicable",
-    "accepted": "residual_risk",
+# Ledger disposition -> the evidence kind and exact evidence fields it requires
+# (l9.finding-waivers/v1, CICV WP4a). The statuses are existing
+# l9.observation/v1 disposition values; `open` is the absence of a ledger
+# disposition and `suppressed` is never set from a ledger. This mirrors
+# l9_ci.policy.LEDGER_DISPOSITIONS (integration may not import policy); a test
+# keeps the two identical. The projector re-validates the evidence in full, so
+# a direct caller cannot project a disposition the ledger loader would refuse.
+_LEDGER_EVIDENCE = {
+    "resolved": ("resolution", frozenset({"kind", "resolved_in", "reference"})),
+    "not-applicable": (
+        "not_applicable",
+        frozenset({"kind", "rationale", "reference"}),
+    ),
+    "accepted": (
+        "residual_risk",
+        frozenset(
+            {"kind", "residual_risk", "reviewed_by", "reviewed_on", "review_reference"}
+        ),
+    ),
 }
+_LEDGER_EVIDENCE_KINDS = {key: kind for key, (kind, _) in _LEDGER_EVIDENCE.items()}
+_REVISION = re.compile(r"^[0-9a-f]{40}$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _ledger_evidence(
+    finding_id: str, disposition: str, evidence: Mapping[str, Any]
+) -> dict[str, str]:
+    kind, fields = _LEDGER_EVIDENCE[disposition]
+    where = f"ledger disposition {disposition} for {finding_id}"
+    if evidence.get("kind") != kind:
+        raise ValueError(f"{where} requires {kind} evidence")
+    if set(evidence) != fields:
+        raise ValueError(
+            f"{where} requires exactly the evidence fields {sorted(fields)}"
+        )
+    values: dict[str, str] = {}
+    for key in sorted(fields):
+        value = evidence[key]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{where}: evidence {key} must be a non-empty string")
+        values[key] = value
+    if disposition == "resolved" and not _REVISION.fullmatch(values["resolved_in"]):
+        raise ValueError(f"{where}: resolved_in must be a 40-hex commit revision")
+    if disposition == "accepted":
+        reviewed_on = values["reviewed_on"]
+        try:
+            valid_date = bool(_ISO_DATE.fullmatch(reviewed_on)) and bool(
+                datetime.strptime(reviewed_on, "%Y-%m-%d")
+            )
+        except ValueError:
+            valid_date = False
+        if not valid_date:
+            raise ValueError(f"{where}: reviewed_on must be an ISO date (YYYY-MM-DD)")
+    return values
 
 
 def _ledger_dispositions(
@@ -309,21 +355,19 @@ def _ledger_dispositions(
                 f"{sorted(_LEDGER_EVIDENCE_KINDS)}, not {disposition!r}"
             )
         evidence = entry["evidence"]
-        if (
-            not isinstance(evidence, Mapping)
-            or evidence.get("kind") != _LEDGER_EVIDENCE_KINDS[disposition]
-        ):
+        if not isinstance(evidence, Mapping):
             raise ValueError(
                 f"ledger disposition {disposition} for {finding_id} requires "
                 f"{_LEDGER_EVIDENCE_KINDS[disposition]} evidence"
             )
+        values = _ledger_evidence(finding_id, disposition, evidence)
         waiver_id = entry["waiverId"]
         if not isinstance(waiver_id, str) or not waiver_id:
             raise ValueError(f"ledger disposition for {finding_id} needs a waiverId")
         reviewed[finding_id] = {
             "disposition": disposition,
             "waiverId": waiver_id,
-            "evidence": {str(key): evidence[key] for key in sorted(evidence)},
+            "evidence": values,
         }
     return reviewed
 

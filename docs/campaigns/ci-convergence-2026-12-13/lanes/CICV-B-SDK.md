@@ -299,3 +299,118 @@ Negative controls either option must keep:
 **Status:** evidence only. BLOCKED on the founder's authority decision
 (CICV-D6). The SDK work is zero lines until one of the two options is
 decided.
+
+## C4: Core release and pin tooling — evidence only (CICV-M44)
+
+This section is read-only evidence about `Quantum-L9/l9-ci-core` main at
+`10f4065ec0c27baeeee0c0787ff7c3aa52099491`.
+
+- `tools/l9_bindings` and `.l9/release.json` belong to master lane B. They
+  were excluded and not touched.
+- `cto_claims.py check` returned `clear` for these paths.
+- No fix is proposed here. Each item routes to the CTO as a plan item, and
+  releases are reserved.
+- The inventory came from a read-only helper. I re-verified every finding
+  marked **(verified)** against the snapshot myself.
+
+### Inventory: what cuts and publishes releases
+
+| Surface | Trigger | Writes | Credential |
+|---|---|---|---|
+| `docs/release/tag-and-release.sh` | Operator, by hand | Core's annotated `vX.Y.Z` tag (pushed) and its GitHub Release (`gh release create`). It runs a `validate_release.py` preflight first. | The operator's own git and `gh` rights |
+| `tools/publish_consumer_ci_tag.sh` | Operator, by hand | Force-moves the local `v2` tag. It only prints the push command. | The operator |
+| `.github/workflows/release-validation.yml` | A `v*.*.*` tag push, or dispatch | Nothing. It checks that the tag is annotated, peels to the commit and matches the push SHA, then runs validate-release. | `GITHUB_TOKEN`, read only |
+| `tools/l9_release/` via `release-runner.yml` (`workflow_call` from l9-repo-template's daily or dispatched `release-schedule.yml`) | Schedule or dispatch | Consumer repositories only: a create-only exact tag, a Release with assets, and the opt-in major tag moved with a lease. Core itself is refused. | repo-birth App token: read for discovery, `contents: write` per target |
+| `tools/advance_core_action_pins.py` | Operator, by hand, then a PR | Rewrites the `Quantum-L9/l9-ci-core/.github/actions/*@sha` pins, in `org-ci.yml` only (the default `--workflow`). | None |
+| `tools/check_release_writers.py` | self-ci unit tests and `make check-release-writers` | Nothing. It validates `release_writers` in `.l9/release-plane.yaml`. | None |
+
+### The three binding classes, and what keeps them apart
+
+| Class | Source of truth → producer | Integrity check (runs in CI) |
+|---|---|---|
+| (a) Generated projection | `.l9/sdk-compatibility.yaml` `default.revision` → `tools/render_sdk_pins.py`. It renders the provision-sdk action, the protocol and architecture YAMLs, the semgrep fallbacks, the test constants, the whole of `nightly-sink.yml`, and the head leg of `promotion-canary.yml`. | `render_sdk_pins.py --check`, self-ci lint job (`self-ci.yml:61`) **(verified)** |
+| (a) Generated projection | `toolchain-lock.json` + `core-owned-tools.json` + `tools/l9_repo` → `tools/render_tool_ownership.py` → `install-consumer-ci/tool-ownership.json` | `tests/tools/test_tool_ownership.py`, run by self-ci repository-contract `make test` |
+| (a) Generated projection | `requirements-ci.txt` → `uv pip compile --generate-hashes` → `requirements-ci-locked.txt` | `test_self_ci_gating.py:541-563`, which checks hash presence and version agreement only |
+| (b) Hand-declared pin | `toolchain-lock.json` versions; binary locks (`install-consumer-ci/locks/*.json`, `install-biome/locks/*.json`); `.l9/sdk-compatibility.yaml` revision; `.l9/repo-spec.yaml` version; literal SHAs in tests | Agreement tests: `test_workflow_toolchain_pins.py`, `test_consumer_ci_binary_locks.py`, `test_install_consumer_ci.py`, run in self-ci unit tests. These check agreement and format, not provenance. |
+| (c) Action SHA pin | The `uses: …@<40-hex>` lines themselves, marked `# CORE_ACTIONS_PIN` → `advance_core_action_pins.py` | org-ci `sha-pins` job: 40-hex format, changed files only. `check_core_pin_ancestry.py`: ancestry, for 5 workflows (`self-ci.yml:285`) **(verified)**. `test_org_ci_toolchain_steps.py`: one SHA for the org-ci toolchain-step actions. |
+
+### Bypass surface: where a pin or digest can move without its producer or a check
+
+1. **Ancestry covers 5 of 9 pinning workflows (verified).**
+   - `REQUIRED_WORKFLOWS` in `check_core_pin_ancestry.py:42-48` lists
+     `org-ci`, `analyze-semgrep`, `publish-analysis`, `publish-sarif` and
+     `normalize-semgrep-report`.
+   - `central-semgrep.yml` (14 Core pins), `nightly-sink.yml` (15, rendered),
+     `promotion-canary.yml` (17) and `profile-normalize-semgrep.yml` are not
+     checked for ancestry.
+   - **Live instance (verified):** `profile-normalize-semgrep.yml:102` pins
+     `normalize-semgrep-report.yml@a715fac67635bf194de9bc1840a633c5b54e07bc`,
+     while line 73 and every other workflow pin `b47e057d`.
+   - `a715fac` (2026-11-08, #240) is an ancestor of main but 420 commits
+     behind it.
+   - The pinned reusable workflow has changed since (22 lines in
+     `a715fac…b47e057d`).
+   - No check flags it.
+2. **Pin uniformity is not enforced (verified).**
+   - `advance_core_action_pins.py` is exercised only by its unit test
+     (`Repo.mk:103`). No CI job runs it as a check.
+   - One-SHA is enforced only for the org-ci toolchain-step actions.
+   - A hand-edited org-ci pin to any ancestor of main passes.
+3. **sha-pins admits frozen Core tags (verified).**
+   - `org-ci.yml:1608-1610` accepts `Quantum-L9/l9-ci-core@<frozen tag>`.
+   - `publish_consumer_ci_tag.sh` force-moves `v2`, and nothing checks what a
+     moved tag resolves to.
+   - The job scans only the base..head diff.
+4. **Release-writer detection reads shell and YAML, not Python.**
+   - `release-plane.yaml:153-155`.
+   - Only 5 roots are scanned (`check_release_writers.py:55-61`).
+   - Core's own `gh release create` is operator-run. `release-validation.yml`
+     validates the tag after the fact but does not attest the Release.
+5. **`core-ref` vs the caller's pin.**
+   - `release-runner.yml` checks only HEAD == `core-ref`.
+   - It does not check that `core-ref` equals the caller's `uses:` SHA, or
+     that it is an ancestor of main.
+   - Whether the factory caller enforces either is UNKNOWN: it lives in the
+     private l9-repo-template.
+6. **Locked requirement hashes are only checked for presence and version.**
+   - They are never re-resolved.
+   - The header of `requirements-ci-locked.txt` names
+     `tests/workflows/test_self_ci_hash_locks.py` as its check. **That file
+     does not exist (verified).**
+7. **Binary-lock and inline SHA256 provenance.**
+   - `locks/*.json` and `GITLEAKS_SHA256` (`org-ci.yml:342`) are checked for
+     format and version agreement only, not against upstream published
+     checksums.
+   - A coordinated edit of version, asset and sha passes CI. It fails only if
+     the downloaded bytes differ.
+8. **SDK revision and the canary base leg.**
+   - `sdk-compatibility.yaml` `default.revision` is hand-declared. Re-running
+     the renderer after editing it passes `--check`.
+   - No SDK-side ancestry check was found (UNKNOWN beyond
+     `sdk-contract-check.yml`).
+   - The promotion-canary base leg is outside the render. It is checked only
+     when the canary runs on a pull request.
+9. **Test SHA literals** can be edited together with a pin. These tests
+   check agreement, not provenance.
+
+What *is* detected:
+- a hand edit to any SDK mirror (`render_sdk_pins.py --check`);
+- a stale `tool-ownership.json`;
+- a required-workflow Core pin that is not an ancestor of main;
+- a floating third-party ref in changed files;
+- a second release writer in shell or YAML.
+
+### Plan items for the CTO (not fixes; Core is lane A, releases are reserved)
+
+- **P1.** Extend ancestry, plus a uniformity rule, to every workflow that pins
+  Core. Re-pin `profile-normalize-semgrep.yml:102` through
+  `advance_core_action_pins.py`, not by hand.
+- **P2.** Run `advance_core_action_pins.py --check`, or an equivalent
+  uniformity check, in self-ci.
+- **P3.** Restore or re-point the missing hash-lock drift test named in
+  `requirements-ci-locked.txt`.
+- **P4.** Decide whether sha-pins should verify what a frozen Core tag
+  resolves to, or stop admitting tags.
+- **P5.** Have `release-runner.yml` assert `core-ref` against the caller's
+  workflow SHA and main ancestry, or confirm that the factory caller already
+  does.
