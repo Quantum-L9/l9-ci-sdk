@@ -301,3 +301,29 @@ def test_cli_project_tests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(sys, "argv", ["l9-ci", *argv])
     assert main_module.main() != 0
     assert not rejected.exists()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "/home/runner/private/phases.json",
+        "../phases.json",
+        "a/../../x",
+        "C:\\x\\phases.json",
+        "",
+    ],
+)
+def test_attachment_names_that_could_leak_a_host_path_raise(
+    tmp_path: Path, name: str
+) -> None:
+    # Codex review on #190: an absolute attachment name joined to the
+    # receipt's directory would replace it and export the runner's path.
+    receipt = _load(PASS)
+    receipt["raw_report"]["phases"]["file"] = name
+    validate_core_analyze_receipt(receipt)  # Core's schema admits it
+    with pytest.raises(ValueError, match="non-relative file"):
+        project_tests_observation(
+            _write(tmp_path, receipt),
+            **_kwargs(_load(PASS)),
+            source_path="receipt/l9-core-analyze-receipt.json",
+        )

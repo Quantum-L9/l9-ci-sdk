@@ -35,7 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 from importlib.resources import files
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Mapping
 
 from jsonschema import Draft202012Validator
@@ -140,6 +140,20 @@ def _attachment_artifacts(
         attachments.append(("sessions", measured["raw_report"]))
     artifacts = []
     for key, item in attachments:
+        # The vendored schema admits any string here. A rooted or escaping
+        # name would leak a host path into the exported observation once joined
+        # to `base` (an absolute right operand discards the left), so refuse it.
+        name = item["file"]
+        if (
+            not name
+            or PurePosixPath(name).is_absolute()
+            or PureWindowsPath(name).is_absolute()
+            or PureWindowsPath(name).drive
+            or ".." in PurePosixPath(name.replace("\\", "/")).parts
+        ):
+            raise ValueError(
+                f"receipt attachment {key!r} names a non-relative file {name!r}"
+            )
         artifact: dict[str, Any] = {
             "name": f"core-analyze-report-{key.replace('_', '-')}",
             "digest": {"algorithm": "sha256", "value": item["sha256"]},
