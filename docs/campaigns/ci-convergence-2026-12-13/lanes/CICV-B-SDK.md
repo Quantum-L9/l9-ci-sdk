@@ -424,3 +424,56 @@ What *is* detected:
 - **P5.** Have `release-runner.yml` assert `core-ref` against the caller's
   workflow SHA and main ancestry, or confirm that the factory caller already
   does.
+
+## WP1: SDK v2.3.0 autonomous library-convergence witness (CICV-M75, CICV-M92)
+
+v2.3.0 (tag `v2.3.0` peels to `2fe8ed26`, release run 49451347424) reached
+every declared `ci-sdk` consumer through the existing engine: Core
+`tools/l9_bindings`, run by l9-repo-template `binding-schedule.yml`. No new
+updater, registry or semantic was added.
+
+**Before the real run.** Core `plan` (read-only, Core `cd476e4`, against each
+consumer's `origin/main` tree) predicted:
+- l9-ci-debt-intelligence and l9-ci-debt-lsp `converged`, both via the
+  binding's own refresh command (#168, #123);
+- l9-deploy `drifted`, `02f6c832` (2.2.0) to 2.3.0.
+
+The engine fixes the real run needed, each with a negative witness that
+failed on the previous main:
+- Core #599 (C1, with #600 C2 squashed in): a rerun against an open proposal
+  writes nothing, and each proposal branches from the checked-out commit;
+- Core #601 (C3): incomplete discovery fails.
+
+Template #118 moved the `binding-converge` `uses:` and `core-ref` together to
+Core `5ed95780`.
+
+**Real run** 49467280680 (l9-repo-template `0af159a0`, Core `5ed95780`,
+`workflow_dispatch`, success). Discover listed 8 consumers.
+
+| Consumer | Binding | Verdict |
+|---|---|---|
+| l9-ci-debt-intelligence | ci-sdk | converged (`uv.lock` pins `2fe8ed26`) |
+| l9-ci-debt-lsp | ci-sdk | converged (`2fe8ed26`) |
+| l9-deploy | ci-sdk | proposed: l9-deploy#128, branch `l9/binding/ci-sdk/2.3.0`, head `00aa7dca`, `pyproject.toml` and `uv.lock` only |
+| Cursor-Governance | memory | converged (3.4.8) |
+| Constellation.Gate, Enrichment.Inference.Engine, Cognitive.Engine.Graphs | gate-sdk | converged (1.3.4) |
+| Mack-5.0 | memory | proposed: Mack-5.0#30 (first run to discover this consumer) |
+
+l9-deploy#128 is HELD behind the Memory production deploy (l9-deploy run
+49444798746). Its policy is `auto_merge: false`, so no auto-merge was
+requested.
+
+**Idempotent repeat** 49467452326 (same pins, unchanged state, success):
+- every converged binding stayed converged;
+- l9-deploy reported "#128 already proposes 2.3.0 on
+  `l9/binding/ci-sdk/2.3.0`; nothing written";
+- Mack-5.0 reported "#30 already proposes 3.4.8 …; nothing written";
+- #128 stayed at `00aa7dca` with one commit, and #30 at `96b42fbb` with one
+  commit;
+- no new binding PR was opened in either repository, and the only workflow runs
+  on either proposal branch are the ones from their creation (04:59:40Z to
+  04:59:43Z).
+
+Before C1, the same repeat blocked: run 49078814276 (2026-12-13) failed on
+`l9-ci-debt-intelligence` with `! [rejected] l9/binding/ci-sdk/2.1.1 (fetch
+first)` while #160 was open.
