@@ -6,10 +6,13 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
-## Unreleased
+## 2.3.0 - 2026-12-15
 
-Merged after 2.2.0 and not yet released. Undated, so Core's release engine
-does not treat it as a release section; the next release dates it.
+A minor release. It adds one CLI command, CLI options, a schema and public
+functions. All changes are additive: no existing API, CLI behaviour, schema,
+artifact or rule text changes, and existing ledgers and callers are unaffected.
+`l9.finding-waivers/v1` and `l9.observation/v1` keep their identifiers; no
+observation field or status is added.
 
 ### Added
 
@@ -39,6 +42,16 @@ does not treat it as a release section; the next release dates it.
   finding without one stays `open`. Public API: `FindingDisposition`,
   `LEDGER_DISPOSITIONS` (`l9_ci.policy`). Additive: existing ledgers and
   callers are unchanged.
+- **`observation project-repository-metadata --declared-generator` (#202,
+  CICV-M61 B-1).** Opt-in: the committed manifest is judged by the
+  repository's own declared generator (`--declaration`, default
+  `.l9/repository-manifest.json`) through `verify_repository_manifest`, so a
+  repository with its own manifest format is never converted. Existing
+  statuses only: `passed` on a byte-for-byte match, `failed` when stale or
+  absent from the revision, `error` when there is no evidence (missing,
+  invalid or unversioned declaration, failing generator). The declaration and
+  manifest must be files tracked at the observed HEAD. The default comparison
+  is unchanged.
 
 ## 2.2.0 - 2026-12-14
 
