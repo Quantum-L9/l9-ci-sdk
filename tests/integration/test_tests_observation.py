@@ -32,6 +32,9 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "core_analyze_rece
 PASS = FIXTURES / "pass.github-49161992063-1.json"
 FAIL = FIXTURES / "fail.cursor-governance-49136809789-1.json"
 INCOMPLETE = FIXTURES / "incomplete.l9-ci-sdk-49185204241-1.json"
+# A pull-request Analyze run (Core a96f998d, after Core #588) whose scope tool
+# authoritatively selected no test: verdict pass, test phase `not_run`.
+EMPTY = FIXTURES / "empty.cursor-governance-49626344945-1.json"
 DIGEST = "c" * 64
 TIMES = dict(started_at="2026-12-13T19:00:00Z", completed_at="2026-12-13T19:10:00Z")
 
@@ -184,6 +187,48 @@ def test_pass_verdict_that_executed_nothing_is_skipped() -> None:
     for key in ("collected", "executed", "passed"):
         counts[key] = 0
     assert _derived_status(receipt) == "skipped"
+
+
+def test_genuine_authoritative_empty_selection_projects_skipped() -> None:
+    # Core #588: an authoritative empty selection is receipt v4's pass with
+    # nothing run. Nothing ran, so it is not `passed`; the receipt's facts all
+    # agree, so it is not `error` either.
+    receipt = _load(EMPTY)
+    assert receipt["selected_suite"]["action"] == "none"
+    assert receipt["phases"][-1]["status"] == "not_run"
+    status, reason = receipt_tests_status(receipt)
+    assert status == "skipped"
+    assert "authoritative empty selection" in reason
+    payload = _project(EMPTY)
+    validate_observation(payload)
+    assert payload["execution"]["status"] == "skipped"
+    assert payload["subject"]["revision"]["commit"] == (
+        "f66c3b9eccbc657b968e5587fd30a14bf72a2914"
+    )
+
+
+def test_empty_selection_the_selector_did_not_decide_is_error() -> None:
+    # Derived from EMPTY: the same `none` without an authoritative selection.
+    receipt = _load(EMPTY)
+    receipt["selected_suite"]["selection"] = None
+    assert _derived_status(receipt) == "error"
+
+
+def test_empty_selection_with_a_test_executed_is_not_skipped() -> None:
+    # Derived from EMPTY: a `not_run` phase that nonetheless reports a test.
+    receipt = _load(EMPTY)
+    counts = receipt["phases"][-1]["counts"]
+    for key in ("collected", "executed", "passed"):
+        counts[key] = 1
+    assert _derived_status(receipt) == "error"
+
+
+def test_empty_selection_with_a_failed_job_is_never_skipped() -> None:
+    # Derived from EMPTY: the job failed, so the verdict is no longer pass.
+    receipt = _load(EMPTY)
+    receipt["verdict"].update(result="fail", job_status="failure")
+    receipt["obligations"][4]["status"] = "unsatisfied"
+    assert _derived_status(receipt) == "error"
 
 
 def test_job_failure_outside_the_test_phase_is_error_not_failed() -> None:

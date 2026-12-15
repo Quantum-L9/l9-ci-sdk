@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 497
+Files: 498
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -375,6 +375,7 @@ Excluded directories: `memory-bank`
 - `tests/execution/test_profiles.py`
 - `tests/execution/test_selection.py`
 - `tests/fixtures/core_analyze_receipt/PROVENANCE.json`
+- `tests/fixtures/core_analyze_receipt/empty.cursor-governance-49626344945-1.json`
 - `tests/fixtures/core_analyze_receipt/fail.cursor-governance-49136809789-1.json`
 - `tests/fixtures/core_analyze_receipt/incomplete.l9-ci-sdk-49185204241-1.json`
 - `tests/fixtures/core_analyze_receipt/pass.github-49161992063-1.json`

@@ -33,6 +33,17 @@
       "subject_repository": "Quantum-L9/l9-ci-sdk",
       "tested_revision": "4fcddc144db11343b5eef6579e9064baa603113a",
       "verdict": "incomplete"
+    },
+    {
+      "file": "empty.cursor-governance-49626344945-1.json",
+      "sha256": "36abfcca610f80328a6d6d471cb7157718d4b159502610cd3484cea57b6c8f63",
+      "artifact_repository": "Quantum-L9/Cursor-Governance",
+      "artifact_id": 16921710245,
+      "run_id": 49626344945,
+      "run_attempt": 1,
+      "subject_repository": "Quantum-L9/Cursor-Governance",
+      "tested_revision": "f66c3b9eccbc657b968e5587fd30a14bf72a2914",
+      "verdict": "pass"
     }
   ]
 }
