@@ -11,6 +11,21 @@ takes the GitHub Release notes from that section.
 Merged after 2.3.0 and not yet released. Undated, so Core's release engine
 does not treat it as a release section; the next release dates it.
 
+### Added
+
+- **The `l9.tests` observation of an authoritative empty selection carries an
+  explicit producer marker (CICV-Q5, MC-A280).** `observation project-tests`
+  sets `extensions["l9.tests"] = {"selection": "authoritative_empty",
+  "executed": 0}` only when it projects Core's authoritative empty selection
+  as `skipped`. Every other observation, including any other `skipped`,
+  carries no `extensions`. Assurance satisfies `L9.CI.TESTS` from this marker
+  alone (l9-assurance D-012), under its own reason code, so "nothing ran"
+  never reads as "tests passed".
+- `build_observation` takes an optional `extensions` mapping, which fills the
+  protocol's existing namespaced `extensions` object. It is omitted when
+  empty and is bound into `observationId`. No schema change: `l9.observation/v1`
+  already defines `extensions`.
+
 ### Fixed
 
 - **`observation project-tests` projects Core's authoritative empty selection

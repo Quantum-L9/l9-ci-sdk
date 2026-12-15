@@ -54,6 +54,47 @@ def test_generic_observation_is_revision_bound_and_deterministic() -> None:
     validate_observation(first)
 
 
+def _extension_kwargs() -> dict[str, object]:
+    return dict(
+        producer_version="2.0.0",
+        repository="Quantum-L9/example",
+        revision=REVISION,
+        check_id="l9.tests",
+        configuration_digest=DIGEST,
+        run_id="12345",
+        attempt=1,
+        status="skipped",
+        started_at=STARTED,
+        completed_at=COMPLETED,
+    )
+
+
+def test_extensions_are_carried_and_bound_into_the_observation_id() -> None:
+    plain = build_observation(**_extension_kwargs())  # type: ignore[arg-type]
+    marked = build_observation(  # type: ignore[arg-type]
+        **_extension_kwargs(),
+        extensions={"l9.tests": {"selection": "authoritative_empty", "executed": 0}},
+    )
+    assert "extensions" not in plain
+    assert marked["extensions"] == {
+        "l9.tests": {"selection": "authoritative_empty", "executed": 0}
+    }
+    assert marked["observationId"] != plain["observationId"]
+    validate_observation(marked)
+
+
+def test_an_empty_extensions_mapping_is_omitted() -> None:
+    payload = build_observation(**_extension_kwargs(), extensions={})  # type: ignore[arg-type]
+    assert "extensions" not in payload
+
+
+def test_an_undotted_extension_namespace_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        build_observation(  # type: ignore[arg-type]
+            **_extension_kwargs(), extensions={"tests": {"executed": 0}}
+        )
+
+
 def test_observation_id_changes_with_execution_identity() -> None:
     common = dict(
         producer_version="2.0.0",
