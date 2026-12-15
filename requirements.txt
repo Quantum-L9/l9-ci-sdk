@@ -5,4 +5,4 @@
 # tests against; exact pins make the two identical by construction.
 jsonschema==4.26.0
 referencing==0.37.0
-PyYAML==6.0.3
+PyYAML==6.0.4
