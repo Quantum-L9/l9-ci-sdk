@@ -53,16 +53,35 @@ prohibited.
 
 ## Downstream consumer adoption
 
-Consumers copy `.github/workflows/l9-manifest-reconcile.yml` and replace the
-dogfood generate step (`PYTHONPATH=. python -m l9_ci ...`) with:
+A repository's manifest is judged by its own declared generator, never by
+conversion to the SDK's format (ADR 0009, Amendment 1). Every consumer
+therefore first commits a generator declaration,
+`.l9/repository-manifest.json` (`l9.repository-manifest-generator/v1`, schema
+`l9_ci/schemas/v1/repository-manifest-generator.schema.json`):
 
-1. An immutable `provision-sdk` step from existing `l9-ci-core` (no Core
-   changes required).
-2. `"$EXECUTABLE" manifest generate --repository-root . --output MANIFEST.md --tracked-only`
-   using the provisioned executable.
-3. `contents: read` only; the template never pushes.
-4. Concurrency cancellation so the corrected head supersedes stale CI work.
+- A repository that uses the SDK's format declares
+  `{"kind": "l9-ci-sdk"}` (optionally `"tracked_only": false`).
+- A repository with its own format declares its generator command:
+  `{"kind": "command", "argv": [...]}` (optionally `"timeout_seconds"`,
+  1..900, default 300). It runs without a shell in a scratch copy and must
+  write the manifest at the declared path.
 
-Pin an SDK revision that includes the `manifest` CLI. Core-owned
-`workflow_call` packaging remains a future option; it is out of scope for
-this SDK delivery.
+The check is then
+`"$EXECUTABLE" manifest verify --repository-root .`, using an executable
+provisioned by an immutable `provision-sdk` step from existing `l9-ci-core`
+(no Core changes required). It exits 0 when the generator reproduces the
+committed manifest byte for byte, 1 when the manifest is stale or absent, and
+2 when there is no evidence: a missing or invalid declaration, or a generator
+that fails, times out or writes nothing. A repository without a declaration
+therefore fails closed, by design. The workflow keeps `contents: read` only,
+never pushes, and cancels superseded runs so the corrected head wins.
+
+A repository that uses the SDK's format may keep the reconcile workflow's
+`"$EXECUTABLE" manifest generate --repository-root . --output MANIFEST.md --tracked-only`
+step to produce the patch artifact on drift; `manifest verify` is the check.
+
+`manifest verify` is merged but not yet released: pin the first SDK release
+that includes it (after 2.2.0). Until then pin a revision that includes the
+`manifest` CLI and use `manifest generate`/`check` for SDK-format manifests
+only. Core-owned `workflow_call` packaging remains a future option; it is out
+of scope for this SDK delivery.

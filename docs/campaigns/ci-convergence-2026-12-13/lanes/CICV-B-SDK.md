@@ -132,8 +132,8 @@ normalization; for `>= '3.12'` the two are equivalent.
 |---|---|---|---|---|---|
 | B1 | MERGED_PENDING_HOSTED (released in 2.2.0) | sdk `0ce94d7` | l9-ci-sdk #191 → `a007c4a3`, released `v2.2.0` | derived negatives + mutation control run; Assurance e2e run | hosted proof waits for Core invoking `observation project-tests` (lane A) |
 | SDK-2.2.0 | RELEASED | sdk `02f6c832` | tag `v2.2.0` → `02f6c832`; GitHub Release published 2026-12-14T05:37:29Z; `publish.yml` run 49220813225 (release) success; PyPI `l9-ci==2.2.0` | wheel and sdist sha256 identical on the Release and on PyPI; released CLI smoke-tested on the genuine pass receipt | consumer pins: DI #165, LSP #120 merged (CTO); Core wiring is lane A |
-| B2-disposition | BLOCKED (CICV-D6: no new disposition transport tonight; projection keeps `open`) | sdk `0ce94d7` | — | NOT_RUN | authority question → founder (CTO morning report) |
-| B2-metadata | BLOCKED (owner) | sdk `0ce94d7` | — | NOT_RUN | manifest owner per repository |
+| B2-disposition | MERGED, unreleased (operator WP4a ruling via CICV-M47 supersedes CICV-D6) | sdk `7a980c93` | l9-ci-sdk #198 → `cfc696be`, #200 → `946b92c7` | per-disposition positives; missing evidence, unknown and non-string disposition, conflicting dispositions and unclassified findings fail closed (each witness fails on the unpatched code) | not yet consumed: Core passes no `--waivers`; ships in the next SDK release |
+| B2-metadata | MERGED, unreleased (operator ruled REPO via CICV-M47) | sdk `7a980c93` | `manifest verify`: l9-ci-sdk #197 → `c2264283`; schema #199 → `86c1e32` | match passes; stale, missing declaration and generator error fail closed; symlinked manifest path refused | no repository declares `.l9/repository-manifest.json` yet; the repository-metadata projector does not use it yet (B-1) |
 | B2-lint | BLOCKED (owner evidence) | core `a74d656` | — | NOT_RUN | Core typed lint record |
 | B2-broad-except | FIXED_AND_QUALIFIED, merged (bounded set) | resolver `93c7da3`, intelligence `d85fe7f3` | l9-ci-debt-resolver #111 → `fb7cf9b2`; l9-ci-debt-intelligence #164 → `6a2e10ba` | each new test fails on the unpatched code; successor scan run | remaining reviewed sites classified (see B2 broad-except below) |
 | B3 | VERIFIED to candidate compilation (offline) + hosted successor (sink 49248398464); BLOCKED at promotion | intelligence `6a2e10ba` | offline local corpus; hosted sink job 151512198334 (2 → 1 findings) | churn, failed head CI and wrong first parent all run | promotion threshold: corpus recurrence and scope breadth (owner Intelligence / fleet ingest); hosted corpus read-back UNKNOWN |
@@ -236,6 +236,16 @@ only. Nothing was written to a hosted store.
 
 ## WP4 (SDK side): projecting ledger-accepted findings — design note, evidence only
 
+> **Superseded (CICV-M47, 2026-12-14).** The operator ruled WP4a after this
+> note was written: the SDK projects reviewed ledger dispositions, `resolved`
+> and `not-applicable` with their evidence and `accepted` only with reviewed
+> residual-risk evidence, while a finding with no disposition stays `open` and
+> nothing turns a resolved finding into an accepted one. That shipped as
+> l9-ci-sdk #198 (`cfc696be`) and #200 (`946b92c7`), using existing
+> `l9.observation/v1` fields only (`disposition`, `metadata.ledgerDisposition`).
+> The CICV-D6 conclusion and the BLOCKED status below are therefore historical;
+> the note is kept as the record of the analysis that preceded the ruling.
+
 CICV-M35 B-f. This note specifies no code and no new contract (CICV-D7). It
 describes how a finding that a ledger has accepted reaches Assurance through
 contracts that already exist, and where the authority gap is (CICV-D6).
@@ -296,9 +306,9 @@ Negative controls either option must keep:
 - An authorized acceptance stays traceable from the observation
   (`waiver_id`) to the record that authorized it.
 
-**Status:** evidence only. BLOCKED on the founder's authority decision
-(CICV-D6). The SDK work is zero lines until one of the two options is
-decided.
+**Status (historical):** evidence only, BLOCKED on the founder's authority
+decision (CICV-D6). Resolved by the operator's WP4a ruling (CICV-M47); see the
+note at the top of this section.
 
 ## C4: Core release and pin tooling — evidence only (CICV-M44)
 
