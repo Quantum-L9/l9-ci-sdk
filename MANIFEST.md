@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 497
+Files: 498
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -141,6 +141,7 @@ Excluded directories: `memory-bank`
 - `docs/campaigns/ci-constellation-v4/SDK-REL-2/SPEC.md`
 - `docs/campaigns/ci-constellation-v4/SDK-REL-2/l9_ci-2.1.0.cdx.json`
 - `docs/campaigns/ci-convergence-2026-12-13/lanes/CICV-B-SDK.md`
+- `docs/campaigns/ci-convergence-2026-12-13/mc-a222-tests-scan-scope-evidence.md`
 - `docs/campaigns/ci-core-pec-2026-12/SDK-156/REPORT.md`
 - `docs/campaigns/ci-core-pec-2026-12/SDK-157C/REPORT.md`
 - `docs/campaigns/ci-core-pec-2026-12/cto-grants.json`
