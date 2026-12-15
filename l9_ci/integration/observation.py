@@ -164,12 +164,15 @@ def build_observation(
     environment_digest: str | None = None,
     invocation_digest: str | None = None,
     host: str = "github.com",
+    extensions: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build one revision-bound factual observation.
 
     The function does not infer organization policy or an Assurance verdict.
     Callers supply factual execution status and counts; the SDK validates and
-    canonicalizes them into the observation protocol.
+    canonicalizes them into the observation protocol. ``extensions`` fills the
+    protocol's namespaced `extensions` object (each key a dotted namespace);
+    it is omitted when empty.
     """
     if check_id not in SUPPORTED_OBSERVATION_CHECKS:
         raise ValueError(f"unsupported observation check: {check_id}")
@@ -264,6 +267,10 @@ def build_observation(
         "findings": [dict(item) for item in findings],
         "artifacts": [dict(item) for item in artifacts],
     }
+    if extensions:
+        payload["extensions"] = {
+            namespace: dict(value) for namespace, value in extensions.items()
+        }
     payload["observationId"] = _observation_id(payload)
     validate_observation(payload)
     return payload
