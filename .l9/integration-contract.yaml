@@ -238,6 +238,28 @@ CLI:
         when nothing executed; error otherwise (incomplete, unknown,
         cancelled, non-test job failure). A receipt naming another repository,
         run or revision, or that does not validate, raises.
+    observation_project_repository_metadata:
+      syntax: >-
+        l9-ci observation project-repository-metadata --repository OWNER/NAME
+        --revision SHA --configuration-digest SHA256 --run-id RUN --attempt N
+        --started-at TIME --completed-at TIME --output OBSERVATION
+        [--repository-root DIR]
+        [--manifest PATH] [--tracked-only] [--exclude-path P] [--exclude-dir D]
+        | [--declared-generator [--declaration .l9/repository-manifest.json]]
+      description: >-
+        Project the committed manifest's reconciliation into the
+        l9.repository-metadata observation, bound to the observed HEAD of a
+        clean repository. The status is derived, never asserted. Default:
+        compared against the SDK's rendering (passed on a match, failed on
+        drift), unchanged. With --declared-generator (opt-in; ADR 0009
+        Amendment 1, CICV-M61 B-1) it is judged by the repository's own
+        declared generator through verify_repository_manifest, so no format
+        conversion is imposed: passed on a byte-for-byte match, failed when
+        stale or absent, error when there is no evidence (missing or invalid
+        declaration, failing generator), never passed. The declaration owns
+        the manifest path, tracked-only and exclusions, so combining them with
+        --declared-generator is refused. Existing observation fields and
+        statuses only.
 
 exit_codes:
   success: 0

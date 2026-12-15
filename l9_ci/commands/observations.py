@@ -22,8 +22,11 @@ from l9_ci.policy.waivers import source_sha256 as waiver_source_sha256
 from l9_ci.repository.git import inspect_git_repository, is_git_repository
 from l9_ci.repository.manifest import (
     DEFAULT_MANIFEST_PATH,
+    GENERATOR_DECLARATION_PATH,
+    ManifestVerificationError,
     _declared_exclusions,
     build_repository_manifest,
+    verify_repository_manifest,
 )
 
 
@@ -96,6 +99,25 @@ def register_observation_commands(
     metadata.add_argument("--tracked-only", action="store_true")
     metadata.add_argument("--exclude-path", action="append")
     metadata.add_argument("--exclude-dir", action="append")
+    # Opt-in (CICV-M61 B-1, ADR 0009 Amendment 1): judge the manifest with the
+    # repository's own declared generator instead of the SDK's rendering. The
+    # declaration owns the manifest path, tracked-only and the format, so
+    # --manifest, --tracked-only and the exclusions are refused with it.
+    metadata.add_argument(
+        "--declared-generator",
+        action="store_true",
+        help=(
+            "verify with the generator declared in --declaration "
+            "(l9.repository-manifest-generator/v1); a missing or invalid "
+            "declaration or a failing generator yields status error"
+        ),
+    )
+    metadata.add_argument(
+        "--declaration",
+        type=Path,
+        default=GENERATOR_DECLARATION_PATH,
+        help="generator declaration, relative to --repository-root",
+    )
     metadata.set_defaults(handler=handle_project_repository_metadata)
 
     # No --status, same reason: the status is derived from Core's Analyze
@@ -265,6 +287,8 @@ def handle_project_repository_metadata(args: argparse.Namespace) -> int:
             excluded_paths=args.exclude_path or (),
             excluded_directories=args.exclude_dir or (),
             mode=args.mode,
+            declared_generator=args.declared_generator,
+            declaration_path=args.declaration,
         )
         _write_output(args.output, payload)
     except Exception as exc:
@@ -458,8 +482,22 @@ def project_repository_metadata_observation(
     excluded_paths: Sequence[str] = (),
     excluded_directories: Sequence[str] = (),
     mode: str | None = None,
+    declared_generator: bool = False,
+    declaration_path: Path = GENERATOR_DECLARATION_PATH,
 ) -> dict[str, Any]:
     """Project the tracked manifest's reconciliation into `l9.repository-metadata`.
+
+    With ``declared_generator`` (opt-in; CICV-M61 B-1, ADR 0009 Amendment 1)
+    the manifest is judged by the repository's own declared generator through
+    ``verify_repository_manifest`` instead of the SDK's rendering, so a
+    repository with its own manifest format is never converted. The verdict
+    uses existing statuses only: ``passed`` when the generator reproduces the
+    committed manifest byte for byte, ``failed`` when it is stale or absent,
+    and ``error`` when there is no evidence either way (a missing or invalid
+    declaration, or a generator that fails, times out or writes nothing), so
+    it can never read as a pass. The declaration owns the manifest path,
+    tracked-only and exclusions, so passing any of them as well is refused.
+    The default (``declared_generator=False``) is unchanged.
 
     Like the sdk-validation projector, this runs the check and takes no status
     argument. The verdict is `passed` when the manifest committed to the
@@ -512,6 +550,31 @@ def project_repository_metadata_observation(
             "the working tree is dirty, so a manifest comparison does not "
             "describe the committed revision; emit this observation before "
             "any step that writes generated files"
+        )
+
+    if declared_generator:
+        if (
+            manifest_path != DEFAULT_MANIFEST_PATH
+            or not include_untracked
+            or excluded_paths
+            or excluded_directories
+        ):
+            raise ValueError(
+                "the declared generator owns the manifest path, tracked-only "
+                "and exclusions; do not also pass --manifest, --tracked-only, "
+                "--exclude-path or --exclude-dir"
+            )
+        return _declared_generator_observation(
+            root=root,
+            declaration_path=declaration_path,
+            repository=repository,
+            revision=revision,
+            configuration_digest=configuration_digest,
+            run_id=run_id,
+            attempt=attempt,
+            started_at=started_at,
+            completed_at=completed_at,
+            mode=mode,
         )
 
     output = manifest_path if manifest_path.is_absolute() else root / manifest_path
@@ -573,6 +636,64 @@ def project_repository_metadata_observation(
         started_at=started_at,
         completed_at=completed_at,
         artifacts=artifacts,
+        mode=mode,
+    )
+
+
+def _declared_generator_observation(
+    *,
+    root: Path,
+    declaration_path: Path,
+    repository: str,
+    revision: str,
+    configuration_digest: str,
+    run_id: str,
+    attempt: int,
+    started_at: str,
+    completed_at: str,
+    mode: str | None,
+) -> dict[str, Any]:
+    """`l9.repository-metadata` judged by the repository's declared generator.
+
+    The generator runs read-only (in memory, or in a scratch copy for a
+    command), so this producer still never mutates the repository it describes.
+    """
+    try:
+        verification = verify_repository_manifest(
+            root, declaration_path=declaration_path
+        )
+    except ManifestVerificationError:
+        # No evidence either way: never a pass. `error` is the existing
+        # status for a check that could not establish its verdict.
+        status = "error"
+        digest = _hashlib.sha256(b"").hexdigest()
+        path = _repository_relative(root / DEFAULT_MANIFEST_PATH, root)
+    else:
+        status = "passed" if verification.reproduced else "failed"
+        # As on the default path: the digest addresses what the generator
+        # says the manifest should be, which equals the committed manifest on
+        # a pass and is the value that would make it pass on a failure.
+        digest = verification.generated_sha256
+        path = verification.manifest
+    return build_observation(
+        producer_version=_package_version(),
+        repository=repository,
+        revision=revision,
+        check_id="l9.repository-metadata",
+        configuration_digest=configuration_digest,
+        run_id=run_id,
+        attempt=attempt,
+        status=status,
+        started_at=started_at,
+        completed_at=completed_at,
+        artifacts=[
+            {
+                "name": "repository-manifest",
+                "digest": {"algorithm": "sha256", "value": digest},
+                "mediaType": "text/markdown",
+                "path": path,
+            }
+        ],
         mode=mode,
     )
 

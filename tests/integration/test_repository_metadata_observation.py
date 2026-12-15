@@ -448,3 +448,218 @@ class TestDeclaredExclusionsAreHonoured:
             repository_root=root, revision=revision, include_untracked=False, **COMMON
         )
         assert observation["execution"]["status"] == "failed"
+
+
+# --- The declared generator (CICV-M61 B-1, ADR 0009 Amendment 1) ------------
+#
+# Opt-in: the manifest is judged by the repository's own declared generator
+# through `verify_repository_manifest`, never by conversion to the SDK's
+# format. Existing statuses only: passed (byte-for-byte match), failed (stale),
+# error (no evidence -- never a pass).
+
+_OWN_FORMAT_GENERATOR = """\
+import pathlib
+files = sorted(
+    p.as_posix() for p in pathlib.Path(".").rglob("*")
+    if p.is_file() and ".git" not in p.parts and p.name != "MANIFEST.md"
+)
+pathlib.Path("MANIFEST.md").write_text(
+    "# Own format\\n" + "".join(f"* {f}\\n" for f in files), encoding="utf-8"
+)
+"""
+
+
+def _declare(root: Path, generator: dict[str, object]) -> None:
+    path = root / ".l9" / "repository-manifest.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "schema": "l9.repository-manifest-generator/v1",
+                "manifest": "MANIFEST.md",
+                "generator": generator,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def _sdk_format_repository(root: Path) -> str:
+    """Declare the SDK generator and commit a manifest it reproduces."""
+    from l9_ci.repository.manifest import build_repository_manifest
+
+    _declare(root, {"kind": "l9-ci-sdk"})
+    _commit(root, "declare the SDK generator")
+    manifest = build_repository_manifest(
+        root, manifest_path=root / "MANIFEST.md", include_untracked=False
+    )
+    (root / "MANIFEST.md").write_text(manifest.render_markdown(), encoding="utf-8")
+    return _commit(root, "regenerate the manifest")
+
+
+def _declared(root: Path, revision: str, **overrides: object) -> dict:
+    observation = project_repository_metadata_observation(
+        repository_root=root,
+        revision=revision,
+        declared_generator=True,
+        **COMMON,
+        **overrides,  # type: ignore[arg-type]
+    )
+    validate_observation(observation)
+    return observation
+
+
+class TestTheDeclaredGeneratorDecides:
+    def test_a_matching_manifest_is_passed(self, repository: tuple[Path, str]) -> None:
+        root, _ = repository
+        revision = _sdk_format_repository(root)
+        observation = _declared(root, revision)
+        assert observation["execution"]["status"] == "passed"
+        (artifact,) = observation["artifacts"]
+        committed = (root / "MANIFEST.md").read_bytes()
+        assert artifact["digest"]["value"] == hashlib.sha256(committed).hexdigest()
+        assert artifact["path"] == "MANIFEST.md"
+
+    def test_a_stale_manifest_is_failed(self, repository: tuple[Path, str]) -> None:
+        root, _ = repository
+        _sdk_format_repository(root)
+        (root / "src" / "added.py").write_text("y = 2\n", encoding="utf-8")
+        revision = _commit(root, "add a file without regenerating")
+        assert _declared(root, revision)["execution"]["status"] == "failed"
+
+    def test_a_missing_declaration_fails_closed(
+        self, repository: tuple[Path, str]
+    ) -> None:
+        """No declaration is no evidence: `error`, never `passed`.
+
+        The fixture's committed manifest reconciles on the default path, so a
+        projector that silently fell back to it would report `passed` here.
+        """
+        root, revision = repository
+        assert (
+            project_repository_metadata_observation(
+                repository_root=root, revision=revision, **COMMON
+            )["execution"]["status"]
+            == "passed"
+        )
+        observation = _declared(root, revision)
+        assert observation["execution"]["status"] == "error"
+
+    def test_an_invalid_declaration_fails_closed(
+        self, repository: tuple[Path, str]
+    ) -> None:
+        root, _ = repository
+        _declare(root, {"kind": "shell", "script": "make manifest"})
+        revision = _commit(root, "declare an unknown generator kind")
+        assert _declared(root, revision)["execution"]["status"] == "error"
+
+    def test_a_failing_generator_fails_closed(
+        self, repository: tuple[Path, str]
+    ) -> None:
+        root, _ = repository
+        _declare(root, {"kind": "command", "argv": ["false"]})
+        revision = _commit(root, "declare a generator that fails")
+        assert _declared(root, revision)["execution"]["status"] == "error"
+
+    def test_an_own_format_manifest_is_judged_by_its_own_generator(
+        self, repository: tuple[Path, str]
+    ) -> None:
+        """No conversion: a non-SDK format passes when its own generator agrees.
+
+        On the default path the same manifest fails, because it is not the
+        SDK's rendering.
+        """
+        import sys
+
+        root, _ = repository
+        (root / "tools").mkdir()
+        (root / "tools" / "gen.py").write_text(_OWN_FORMAT_GENERATOR, "utf-8")
+        _declare(root, {"kind": "command", "argv": [sys.executable, "tools/gen.py"]})
+        _commit(root, "declare an own-format generator")
+        subprocess.run(
+            [sys.executable, "tools/gen.py"], cwd=root, check=True, capture_output=True
+        )
+        revision = _commit(root, "commit the own-format manifest")
+        assert _declared(root, revision)["execution"]["status"] == "passed"
+        default = project_repository_metadata_observation(
+            repository_root=root, revision=revision, **COMMON
+        )
+        assert default["execution"]["status"] == "failed"
+
+    def test_it_does_not_write_the_repository(
+        self, repository: tuple[Path, str]
+    ) -> None:
+        root, _ = repository
+        _sdk_format_repository(root)
+        (root / "src" / "added.py").write_text("y = 2\n", encoding="utf-8")
+        revision = _commit(root, "drift")
+        before = (root / "MANIFEST.md").read_bytes()
+        first = _declared(root, revision)
+        assert (root / "MANIFEST.md").read_bytes() == before
+        assert _git(root, "status", "--porcelain").strip() == ""
+        assert first == _declared(root, revision)
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"manifest_path": Path("docs/MANIFEST.md")},
+            {"include_untracked": False},
+            {"excluded_paths": ("src/example.py",)},
+            {"excluded_directories": ("src",)},
+        ],
+        ids=["manifest", "tracked-only", "exclude-path", "exclude-dir"],
+    )
+    def test_options_the_declaration_owns_are_refused(
+        self, repository: tuple[Path, str], overrides: dict[str, object]
+    ) -> None:
+        root, _ = repository
+        revision = _sdk_format_repository(root)
+        with pytest.raises(ValueError, match="declared generator owns"):
+            _declared(root, revision, **overrides)
+
+    def test_subject_binding_still_applies(self, repository: tuple[Path, str]) -> None:
+        root, _ = repository
+        _sdk_format_repository(root)
+        with pytest.raises(ValueError, match="does not match the repository HEAD"):
+            _declared(root, "b" * 40)
+
+
+def test_the_cli_option_reaches_the_declared_generator(
+    repository: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    import l9_ci.__main__ as main_module
+
+    root, revision = repository  # no declaration: the CLI must report error
+    output = tmp_path / "observation.json"
+    argv = [
+        "l9-ci",
+        "observation",
+        "project-repository-metadata",
+        "--repository",
+        COMMON["repository"],
+        "--revision",
+        revision,
+        "--configuration-digest",
+        DIGEST,
+        "--run-id",
+        "77002",
+        "--attempt",
+        "1",
+        "--started-at",
+        STARTED,
+        "--completed-at",
+        COMPLETED,
+        "--repository-root",
+        str(root),
+        "--output",
+        str(output),
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    assert main_module.main() == 0
+    assert json.loads(output.read_text("utf-8"))["execution"]["status"] == "passed"
+
+    monkeypatch.setattr(sys, "argv", [*argv, "--declared-generator"])
+    assert main_module.main() == 0
+    assert json.loads(output.read_text("utf-8"))["execution"]["status"] == "error"
