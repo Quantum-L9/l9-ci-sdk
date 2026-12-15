@@ -567,6 +567,7 @@ def project_repository_metadata_observation(
         return _declared_generator_observation(
             root=root,
             declaration_path=declaration_path,
+            tracked_files=frozenset(state.tracked_files),
             repository=repository,
             revision=revision,
             configuration_digest=configuration_digest,
@@ -644,6 +645,7 @@ def _declared_generator_observation(
     *,
     root: Path,
     declaration_path: Path,
+    tracked_files: frozenset[str],
     repository: str,
     revision: str,
     configuration_digest: str,
@@ -657,11 +659,22 @@ def _declared_generator_observation(
 
     The generator runs read-only (in memory, or in a scratch copy for a
     command), so this producer still never mutates the repository it describes.
+
+    Both inputs are bound to the observed revision (#202 review): the
+    declaration and the manifest must be files tracked at HEAD, not symlinks.
+    The caller has already refused a dirty tree, so a tracked file's content is
+    HEAD's blob. A declaration that is untracked, gitignored, a symlink, or
+    outside the repository is not part of the revision, so it yields `error`;
+    a manifest that is not tracked is absent from the revision, so `failed`.
     """
+    declared = _tracked_repository_path(root, declaration_path, tracked_files)
     try:
-        verification = verify_repository_manifest(
-            root, declaration_path=declaration_path
-        )
+        if declared is None:
+            raise ManifestVerificationError(
+                "the generator declaration is not a file tracked at the "
+                "observed revision"
+            )
+        verification = verify_repository_manifest(root, declaration_path=declared)
     except ManifestVerificationError:
         # No evidence either way: never a pass. `error` is the existing
         # status for a check that could not establish its verdict.
@@ -669,7 +682,11 @@ def _declared_generator_observation(
         digest = _hashlib.sha256(b"").hexdigest()
         path = _repository_relative(root / DEFAULT_MANIFEST_PATH, root)
     else:
-        status = "passed" if verification.reproduced else "failed"
+        manifest_tracked = (
+            _tracked_repository_path(root, Path(verification.manifest), tracked_files)
+            is not None
+        )
+        status = "passed" if verification.reproduced and manifest_tracked else "failed"
         # As on the default path: the digest addresses what the generator
         # says the manifest should be, which equals the committed manifest on
         # a pass and is the value that would make it pass on a failure.
@@ -696,6 +713,27 @@ def _declared_generator_observation(
         ],
         mode=mode,
     )
+
+
+def _tracked_repository_path(
+    root: Path, path: Path, tracked_files: frozenset[str]
+) -> Path | None:
+    """``path`` relative to ``root`` when it is a regular file tracked at HEAD.
+
+    ``None`` for an absolute or escaping path, a path outside ``root``, a
+    symlink, or a file git does not track (untracked or ignored).
+    """
+    candidate = path if path.is_absolute() else root / path
+    try:
+        relative = candidate.resolve().relative_to(root)
+    except (OSError, ValueError):
+        return None
+    if candidate.is_symlink() or relative.as_posix() not in tracked_files:
+        return None
+    if candidate.absolute() != root / relative:
+        # A path through a symlinked directory resolves elsewhere in the tree.
+        return None
+    return relative
 
 
 def _repository_relative(path: Path, root: Path) -> str:

@@ -663,3 +663,59 @@ def test_the_cli_option_reaches_the_declared_generator(
     monkeypatch.setattr(sys, "argv", [*argv, "--declared-generator"])
     assert main_module.main() == 0
     assert json.loads(output.read_text("utf-8"))["execution"]["status"] == "error"
+
+
+class TestTheDeclarationIsBoundToTheRevision:
+    """Codex P1 on #202: only inputs tracked at the observed HEAD count.
+
+    A clean tree ignores gitignored files, so without this binding a local,
+    unversioned declaration could turn `error` into `passed` without HEAD
+    changing.
+    """
+
+    def test_an_ignored_declaration_is_not_evidence(
+        self, repository: tuple[Path, str]
+    ) -> None:
+        root, _ = repository
+        (root / ".gitignore").write_text(".l9/\n", encoding="utf-8")
+        revision = _commit(root, "ignore .l9")
+        _declare(root, {"kind": "l9-ci-sdk"})  # ignored: the tree stays clean
+        assert _git(root, "status", "--porcelain").strip() == ""
+        assert _declared(root, revision)["execution"]["status"] == "error"
+
+    def test_a_declaration_outside_the_repository_is_not_evidence(
+        self, repository: tuple[Path, str], tmp_path: Path
+    ) -> None:
+        root, revision = repository
+        outside = tmp_path / "elsewhere" / "repository-manifest.json"
+        outside.parent.mkdir()
+        outside.write_text(
+            json.dumps(
+                {
+                    "schema": "l9.repository-manifest-generator/v1",
+                    "manifest": "MANIFEST.md",
+                    "generator": {"kind": "l9-ci-sdk"},
+                }
+            ),
+            encoding="utf-8",
+        )
+        observation = _declared(root, revision, declaration_path=outside)
+        assert observation["execution"]["status"] == "error"
+
+    def test_an_ignored_manifest_is_absent_from_the_revision(
+        self, repository: tuple[Path, str]
+    ) -> None:
+        """A reproduced manifest that git does not track is not the revision's."""
+        from l9_ci.repository.manifest import build_repository_manifest
+
+        root, _ = repository
+        _git(root, "rm", "-q", "--cached", "MANIFEST.md")
+        (root / ".gitignore").write_text("MANIFEST.md\n", encoding="utf-8")
+        _declare(root, {"kind": "l9-ci-sdk"})
+        revision = _commit(root, "untrack the manifest, declare the generator")
+        manifest = build_repository_manifest(
+            root, manifest_path=root / "MANIFEST.md", include_untracked=False
+        )
+        (root / "MANIFEST.md").write_text(manifest.render_markdown(), "utf-8")
+        assert _git(root, "status", "--porcelain").strip() == ""
+        assert _declared(root, revision)["execution"]["status"] == "failed"
