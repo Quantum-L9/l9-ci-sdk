@@ -14,7 +14,10 @@ the receipt, and only demonstrated results become `passed` or `failed`:
   at least one test executed and no failure or error. The verdict alone is
   never enough: the receipt's own facts must agree with it.
 - `skipped`: the same, but the phase executed no test (a scope of `none`).
-  A run that executed nothing has not shown that tests pass.
+  A run that executed nothing has not shown that tests pass. This includes
+  Core's authoritative empty selection (Core #575/#588): verdict `pass`, the
+  scope tool selected no test, the test phase recorded `not_run` with known
+  zero counts and complete scoped collection with nothing expected.
 - `failed`: the test phase itself failed (its status is `fail`, or its known
   counts carry a failure or error). This is a demonstrated test failure.
 - `error`: everything else -- `incomplete`, `unknown` and `cancelled`
@@ -91,6 +94,39 @@ def _measured_phase(receipt: Mapping[str, Any]) -> Mapping[str, Any] | None:
     return next((p for p in phases if p["phase"] == named), None)
 
 
+_ZERO_COUNT_KEYS = ("collected", "executed", "passed", "failed", "errored")
+
+
+def _authoritative_empty_selection(
+    receipt: Mapping[str, Any],
+    measured: Mapping[str, Any],
+    final: Mapping[str, Any],
+) -> bool:
+    """Core's authoritative empty selection (Core #575/#588, receipt v4).
+
+    The scope tool authoritatively selected no test, the runner skipped the
+    test phase and recorded it truthfully as `not_run`, and the receipt
+    carries known zero counts and complete scoped collection with nothing
+    expected (Core `docs/analyze-receipt.md`, "An authoritative empty
+    selection"). Every fact must agree; anything else is not this case. The
+    caller has already required verdict `pass`, satisfied obligations, a
+    successful job, complete collection and known counts.
+    """
+    suite = receipt["selected_suite"]
+    completeness = receipt["completeness"]
+    counts = measured["counts"]
+    return (
+        suite["action"] == "none"
+        and suite["selection"] == "authoritative"
+        and completeness["status"] == "complete_scoped"
+        and completeness["scope"] == "none"
+        and completeness["expected"] == 0
+        and measured is final
+        and measured["status"] == "not_run"
+        and all(counts[key] == 0 for key in _ZERO_COUNT_KEYS)
+    )
+
+
 def receipt_tests_status(receipt: Mapping[str, Any]) -> tuple[str, str]:
     """The `l9.tests` execution status a validated receipt demonstrates, and why."""
     verdict = receipt["verdict"]
@@ -120,6 +156,11 @@ def receipt_tests_status(receipt: Mapping[str, Any]) -> tuple[str, str]:
         return "error", "verdict pass without complete collection"
     if counts["status"] != "known":
         return "error", f"the test phase {measured['phase']!r} has unknown counts"
+    if _authoritative_empty_selection(receipt, measured, final):
+        return (
+            "skipped",
+            "authoritative empty selection: no test was selected and none ran",
+        )
     if measured["status"] != "pass" or final["status"] != "pass":
         return "error", "verdict pass but a test phase did not pass"
     if counts["executed"] == 0:

@@ -6,6 +6,26 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
+## Unreleased
+
+Merged after 2.3.0 and not yet released. Undated, so Core's release engine
+does not treat it as a release section; the next release dates it.
+
+### Fixed
+
+- **`observation project-tests` projects Core's authoritative empty selection
+  as `skipped`, not `error` (CICV WP4, MC-A255).** Core #588 records an
+  authoritative empty selection as receipt v4's `pass` with nothing run: the
+  scope tool selected no test, the test phase is `not_run` with known zero
+  counts, and collection is complete and scoped with nothing expected. The
+  projector read the `not_run` phase as "a test phase did not pass" and
+  emitted `error`. That contradicted its own contract, which says a run that
+  executed nothing is `skipped`. Only a receipt whose facts all agree takes
+  this path. A `none` the selector did not decide, a reported test, or a
+  failed job stays `error`. Witnessed by a genuine pull-request receipt
+  (Quantum-L9/Cursor-Governance run 49626344945, Core `a96f998d`). No schema,
+  CLI or status change.
+
 ## 2.3.0 - 2026-12-15
 
 A minor release. It adds one CLI command, CLI options, a schema and public
