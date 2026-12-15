@@ -96,6 +96,19 @@ def _measured_phase(receipt: Mapping[str, Any]) -> Mapping[str, Any] | None:
 
 _ZERO_COUNT_KEYS = ("collected", "executed", "passed", "failed", "errored")
 
+#: The producer marker an authoritative empty selection carries (CICV-Q5):
+#: `extensions["l9.tests"]`. Assurance satisfies `L9.CI.TESTS` from this
+#: explicit marker only, never from a missing or empty list, and reports it
+#: under its own reason code so "nothing ran" never reads as "tests passed".
+EMPTY_SELECTION_EXTENSION = "l9.tests"
+EMPTY_SELECTION_MARKER: Mapping[str, Any] = {
+    "selection": "authoritative_empty",
+    "executed": 0,
+}
+_AUTHORITATIVE_EMPTY_REASON = (
+    "authoritative empty selection: no test was selected and none ran"
+)
+
 
 def _authoritative_empty_selection(
     receipt: Mapping[str, Any],
@@ -157,10 +170,7 @@ def receipt_tests_status(receipt: Mapping[str, Any]) -> tuple[str, str]:
     if counts["status"] != "known":
         return "error", f"the test phase {measured['phase']!r} has unknown counts"
     if _authoritative_empty_selection(receipt, measured, final):
-        return (
-            "skipped",
-            "authoritative empty selection: no test was selected and none ran",
-        )
+        return "skipped", _AUTHORITATIVE_EMPTY_REASON
     if measured["status"] != "pass" or final["status"] != "pass":
         return "error", "verdict pass but a test phase did not pass"
     if counts["executed"] == 0:
@@ -240,7 +250,12 @@ def project_tests_observation(
     if str(run_id) != str(receipt["run_id"]) or attempt != receipt["run_attempt"]:
         raise ValueError("run id or attempt does not match the receipt's run")
 
-    status, _reason = receipt_tests_status(receipt)
+    status, reason = receipt_tests_status(receipt)
+    extensions = (
+        {EMPTY_SELECTION_EXTENSION: dict(EMPTY_SELECTION_MARKER)}
+        if status == "skipped" and reason == _AUTHORITATIVE_EMPTY_REASON
+        else None
+    )
 
     receipt_artifact: dict[str, Any] = {
         "name": "core-analyze-receipt",
@@ -270,4 +285,5 @@ def project_tests_observation(
         completed_at=completed_at,
         artifacts=(receipt_artifact, *_attachment_artifacts(receipt, base)),
         mode=mode,
+        extensions=extensions,
     )

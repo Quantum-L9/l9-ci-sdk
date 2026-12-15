@@ -205,6 +205,35 @@ def test_genuine_authoritative_empty_selection_projects_skipped() -> None:
     assert payload["subject"]["revision"]["commit"] == (
         "f66c3b9eccbc657b968e5587fd30a14bf72a2914"
     )
+    # CICV-Q5: the explicit producer marker Assurance satisfies L9.CI.TESTS from.
+    assert payload["extensions"] == {
+        "l9.tests": {"selection": "authoritative_empty", "executed": 0}
+    }
+
+
+@pytest.mark.parametrize(
+    "fixture", [PASS, FAIL, INCOMPLETE], ids=["pass", "fail", "incomplete"]
+)
+def test_only_an_authoritative_empty_selection_carries_the_marker(
+    fixture: Path,
+) -> None:
+    payload = _project(fixture)
+    assert "extensions" not in payload
+
+
+def test_a_skip_that_is_not_an_authoritative_empty_selection_has_no_marker(
+    tmp_path: Path,
+) -> None:
+    # Derived from PASS: a pass verdict whose measured phase executed nothing,
+    # but whose scope is not Core's authoritative empty selection.
+    receipt = _load(PASS)
+    counts = receipt["phases"][1]["counts"]
+    for key in ("collected", "executed", "passed"):
+        counts[key] = 0
+    assert _derived_status(receipt) == "skipped"
+    payload = project_tests_observation(_write(tmp_path, receipt), **_kwargs(receipt))
+    assert payload["execution"]["status"] == "skipped"
+    assert "extensions" not in payload
 
 
 def test_empty_selection_the_selector_did_not_decide_is_error() -> None:

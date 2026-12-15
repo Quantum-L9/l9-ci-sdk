@@ -237,7 +237,20 @@ CLI:
         executed, none failed); failed only for a failed test phase; skipped
         when nothing executed; error otherwise (incomplete, unknown,
         cancelled, non-test job failure). A receipt naming another repository,
-        run or revision, or that does not validate, raises.
+        run or revision, or that does not validate, raises. Core's
+        authoritative empty selection (Core #575/#588: verdict pass, every
+        obligation satisfied, successful job, selected_suite action none with
+        selection authoritative, completeness complete_scoped with scope none
+        and nothing expected, the measured and final test phase not_run with
+        known zero counts) projects skipped (l9-ci-sdk #208). Exactly that
+        observation, and no other, carries the producer marker
+        extensions["l9.tests"] = {"selection": "authoritative_empty",
+        "executed": 0} (CICV-Q5). Assurance satisfies L9.CI.TESTS from this
+        marker alone, under its own reason code (l9-assurance D-012); a
+        skipped observation without it stays indeterminate. Compatibility:
+        additive and minor. l9.observation/v1 already defines the namespaced
+        extensions object, so no schema, status or CLI change; consumers that
+        ignore extensions see the same skipped status as before.
     observation_project_repository_metadata:
       syntax: >-
         l9-ci observation project-repository-metadata --repository OWNER/NAME
