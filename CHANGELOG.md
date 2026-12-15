@@ -6,6 +6,40 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
+## Unreleased
+
+Merged after 2.2.0 and not yet released. Undated, so Core's release engine
+does not treat it as a release section; the next release dates it.
+
+### Added
+
+- **`l9-ci manifest verify` checks a manifest with the repository's own
+  declared generator (#197, CICV WP4b, ADR 0009 Amendment 1).** It reads
+  `.l9/repository-manifest.json` (`l9.repository-manifest-generator/v1`),
+  runs that generator (the SDK's own rendering, or the repository's command in
+  a scratch copy) and requires a byte-for-byte match with the committed
+  manifest. No repository is converted to the SDK's format. Exit 0 is a
+  match, 1 a stale or absent manifest, 2 no evidence: a missing or invalid
+  declaration, or a generator that fails, times out or writes nothing, fails
+  closed. A manifest path through a symlink is refused. `manifest check` and
+  `manifest generate` are unchanged.
+- **The `l9.repository-manifest-generator/v1` schema is published (#199)** at
+  `l9_ci/schemas/v1/repository-manifest-generator.schema.json`; tests keep it
+  and the loader in agreement.
+- **Reviewed ledger dispositions (#198, #200, CICV WP4a-2, operator ruling via
+  CICV-M47).** A `l9.finding-waivers/v1` entry may record `disposition`
+  (`resolved`, `not-applicable` or `accepted`) together with the evidence it
+  requires; `accepted` only with reviewed `residual_risk` evidence. A
+  malformed pair, an unknown disposition or conflicting dispositions for one
+  finding refuse the ledger. `apply_waivers` returns `FindingDisposition`
+  records for every matching finding, classified or not.
+  `observation project-mandatory-findings --waivers LEDGER --repository-root
+  DIR [--waiver-date]` projects them using existing `l9.observation/v1` fields
+  only (`disposition`, and `metadata.ledgerDisposition` for the evidence); a
+  finding without one stays `open`. Public API: `FindingDisposition`,
+  `LEDGER_DISPOSITIONS` (`l9_ci.policy`). Additive: existing ledgers and
+  callers are unchanged.
+
 ## 2.2.0 - 2026-12-14
 
 A minor release. It adds one CLI command and its public functions. No
