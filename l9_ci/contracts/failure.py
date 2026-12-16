@@ -20,6 +20,65 @@ class ProviderFailureType(StrEnum):
     INTERNAL_ERROR = "internal_error"
 
 
+FAILURE_CLASS_MAPPING_SCHEMA = "l9.observability.failure-class-mapping.v1"
+"""Instance identifier of the l9-observability-core mapping declaration (its ADR-0001)."""
+
+# Total, single-valued mapping of ProviderFailureType into the constellation failure
+# vocabulary owned by l9-observability-core (FailureClass). A declaration only: the
+# SDK's own failure_type stays authoritative for SDK artifacts.
+PROVIDER_FAILURE_CLASS_MAPPING: Mapping[ProviderFailureType, tuple[str, str]] = {
+    ProviderFailureType.NOT_INSTALLED: (
+        "dependency",
+        "the provider tool is not installed",
+    ),
+    ProviderFailureType.UNSUPPORTED_VERSION: (
+        "dependency",
+        "the installed provider version is outside the supported range",
+    ),
+    ProviderFailureType.CONFIGURATION_ERROR: (
+        "tool",
+        "the provider could not run as configured",
+    ),
+    ProviderFailureType.EXECUTION_ERROR: ("tool", "the provider process failed"),
+    ProviderFailureType.TIMEOUT: ("timeout", "the provider exceeded its time bound"),
+    ProviderFailureType.OUTPUT_LIMIT_EXCEEDED: (
+        "resource",
+        "the provider output exceeded the configured limit",
+    ),
+    ProviderFailureType.REPORT_MISSING: ("tool", "the provider produced no report"),
+    ProviderFailureType.REPORT_MALFORMED: (
+        "data",
+        "the provider report could not be parsed",
+    ),
+    ProviderFailureType.REPORT_UNSUPPORTED: (
+        "data",
+        "the provider report format is not supported",
+    ),
+    ProviderFailureType.NORMALIZATION_ERROR: (
+        "internal",
+        "the SDK failed to normalize a parsed report",
+    ),
+    ProviderFailureType.INTERNAL_ERROR: ("internal", "an SDK internal error"),
+}
+
+
+def failure_class_mapping_declaration() -> dict[str, Any]:
+    """Return the SDK's l9.observability.failure-class-mapping.v1 declaration."""
+    return {
+        "schema": FAILURE_CLASS_MAPPING_SCHEMA,
+        "producer": "Quantum-L9/l9-ci-sdk",
+        "source_taxonomy": "l9_ci.contracts.failure.ProviderFailureType",
+        "mappings": [
+            {
+                "source_value": member.value,
+                "failure_class": PROVIDER_FAILURE_CLASS_MAPPING[member][0],
+                "rationale": PROVIDER_FAILURE_CLASS_MAPPING[member][1],
+            }
+            for member in ProviderFailureType
+        ],
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class ProviderFailure:
     """A structured provider acquisition or normalization failure."""

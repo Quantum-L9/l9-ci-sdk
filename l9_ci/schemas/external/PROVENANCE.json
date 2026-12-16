@@ -9,6 +9,24 @@
       "source_revision": "a74d65624f6c35fd949bb138e0c076cfc9b2abeb",
       "source_sha256": "1c12698f00e5267b1ec0c76fd04146d3055023d8b2a7ac164a3fd85e348b7311",
       "canonical_sha256": "139c23d9d08cd3686cad8a2fcdac9499af1062bb43010be3139c2779671c8cce"
+    },
+    {
+      "file": "observability-failure-class-mapping.v1.schema.json",
+      "contract": "l9.observability.failure-class-mapping.v1",
+      "owner": "Quantum-L9/l9-observability-core",
+      "source_path": "schemas/v1/failure-class-mapping.schema.json",
+      "source_revision": "297f51829a4eb2a1cd72dcd85219915b6cfafad0",
+      "source_sha256": "90503b6a1123fb2d8142babd44129166380daccb2deee41fabd79d62a76bf477",
+      "canonical_sha256": "dc22d6718f3b2801c6c64c3b17f771c3bcc917e142b91ab13321187f425a6257"
+    },
+    {
+      "file": "observability-definitions.v1.schema.json",
+      "contract": "l9.observability.definitions.v1",
+      "owner": "Quantum-L9/l9-observability-core",
+      "source_path": "schemas/v1/definitions.schema.json",
+      "source_revision": "297f51829a4eb2a1cd72dcd85219915b6cfafad0",
+      "source_sha256": "bc02c3e67eca6faeda4a9505496990f39e577bcf32ccc38cbec635923b083576",
+      "canonical_sha256": "0ef4fc2b217ab239548c7d37a8f5c9804f39099ec0a3176d0b51fe072e28c8d8"
     }
   ]
 }
