@@ -6,10 +6,7 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
-## Unreleased
-
-Merged after 2.3.0 and not yet released. Undated, so Core's release engine
-does not treat it as a release section; the next release dates it.
+## 2.4.0 - 2026-12-16
 
 ### Added
 
@@ -25,6 +22,14 @@ does not treat it as a release section; the next release dates it.
   protocol's existing namespaced `extensions` object. It is omitted when
   empty and is bound into `observationId`. No schema change: `l9.observation/v1`
   already defines `extensions`.
+
+### Changed
+
+- **Runtime pin `PyYAML` 6.0.3 -> 6.0.4 (#188).** `requirements.txt` is
+  therefore not byte-identical to 2.3.0: a consumer that admits this release
+  by `requirements_sha256` (Core `.l9/sdk-compatibility.yaml`) records the new
+  digest and regenerates its runtime lock. `types-pyyaml` in the `ci` extra
+  moved to 6.0.12.20261206 (#189).
 
 ### Fixed
 
