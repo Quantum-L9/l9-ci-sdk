@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 501
+Files: 498
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -291,8 +291,6 @@ Excluded directories: `memory-bank`
 - `l9_ci/rulesets/semgrep/typescript/l9-baseline-security.yml`
 - `l9_ci/schemas/external/PROVENANCE.json`
 - `l9_ci/schemas/external/core-analyze-receipt.v4.schema.json`
-- `l9_ci/schemas/external/observability-definitions.v1.schema.json`
-- `l9_ci/schemas/external/observability-failure-class-mapping.v1.schema.json`
 - `l9_ci/schemas/v1/agent-review-payload.schema.json`
 - `l9_ci/schemas/v1/attestation-envelope.schema.json`
 - `l9_ci/schemas/v1/capability-inventory.schema.json`
@@ -369,7 +367,6 @@ Excluded directories: `memory-bank`
 - `tests/compatibility/test_compatibility_fixtures.py`
 - `tests/contracts/test_compatibility_rules.py`
 - `tests/contracts/test_deterministic_serialization.py`
-- `tests/contracts/test_failure_class_mapping.py`
 - `tests/contracts/test_model_invariants.py`
 - `tests/contracts/test_sarif_contract.py`
 - `tests/contracts/test_schema_conformance.py`

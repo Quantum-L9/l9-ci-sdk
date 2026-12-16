@@ -22,15 +22,6 @@ takes the GitHub Release notes from that section.
   protocol's existing namespaced `extensions` object. It is omitted when
   empty and is bound into `observationId`. No schema change: `l9.observation/v1`
   already defines `extensions`.
-- **`ProviderFailureType` declares a total mapping into the constellation
-  failure vocabulary.** `l9_ci.contracts.failure` exposes
-  `PROVIDER_FAILURE_CLASS_MAPPING` and `failure_class_mapping_declaration()`,
-  an `l9.observability.failure-class-mapping.v1` document mapping every
-  `ProviderFailureType` to an l9-observability-core `FailureClass` (its
-  ADR-0001). The owner's two schemas are vendored in
-  `l9_ci/schemas/external` with content pins in `PROVENANCE.json`. A
-  declaration only: no artifact, CLI or `failure_type` value changes, and no
-  runtime dependency is added.
 
 ### Changed
 
