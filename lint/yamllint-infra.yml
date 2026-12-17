@@ -10,7 +10,10 @@ yaml-files:
   - '*.yaml'
   - '*.yml'
 
+# Root docs/ is documentation, never generic code-quality scope
+# (Quantum-L9/.github ADR-0021). Root-anchored: nested docs/ dirs still lint.
 ignore: |
+  /docs/
   .github/governance/
   presets/*/.github/governance/
   docs/templates/governance/

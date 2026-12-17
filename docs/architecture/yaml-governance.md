@@ -20,6 +20,10 @@ Tool configs live under root `lint/` (same convention as `ruff.toml`). They do
 **not** live under `.github/lint/`. Workflows remain under `.github/workflows/`
 because GitHub Actions requires that discovery path.
 
+Both yamllint profiles ignore root `/docs/`. Root documentation is never
+generic code-quality scope (Quantum-L9/.github ADR-0021). The ignore is
+root-anchored, so a nested `docs/` directory is still linted.
+
 ## Reusable inputs
 
 | Input | Default | Notes |
