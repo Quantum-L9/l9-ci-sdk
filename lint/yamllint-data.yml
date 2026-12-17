@@ -4,6 +4,11 @@
 # Structural integrity only. No style enforcement, no line-length gate.
 extends: default
 
+# Root docs/ is documentation, never generic code-quality scope
+# (Quantum-L9/.github ADR-0021). Root-anchored: nested docs/ dirs still lint.
+ignore: |
+  /docs/
+
 rules:
   line-length: disable
   quoted-strings: disable
