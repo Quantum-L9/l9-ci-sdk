@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 498
+Files: 503
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -233,6 +233,7 @@ Excluded directories: `memory-bank`
 - `l9_ci/identity/resolver.py`
 - `l9_ci/integration/__init__.py`
 - `l9_ci/integration/agent_payload.py`
+- `l9_ci/integration/leg_observation.py`
 - `l9_ci/integration/limits.py`
 - `l9_ci/integration/observation.py`
 - `l9_ci/integration/projection.py`
@@ -291,6 +292,7 @@ Excluded directories: `memory-bank`
 - `l9_ci/rulesets/semgrep/typescript/l9-baseline-security.yml`
 - `l9_ci/schemas/external/PROVENANCE.json`
 - `l9_ci/schemas/external/core-analyze-receipt.v4.schema.json`
+- `l9_ci/schemas/external/core-leg-evidence.v1.schema.json`
 - `l9_ci/schemas/v1/agent-review-payload.schema.json`
 - `l9_ci/schemas/v1/attestation-envelope.schema.json`
 - `l9_ci/schemas/v1/capability-inventory.schema.json`
@@ -379,6 +381,8 @@ Excluded directories: `memory-bank`
 - `tests/fixtures/core_analyze_receipt/fail.cursor-governance-49136809789-1.json`
 - `tests/fixtures/core_analyze_receipt/incomplete.l9-ci-sdk-49185204241-1.json`
 - `tests/fixtures/core_analyze_receipt/pass.github-49161992063-1.json`
+- `tests/fixtures/core_leg_evidence/PROVENANCE.json`
+- `tests/fixtures/core_leg_evidence/gate-sdk-51031810112-1.json`
 - `tests/fixtures/semgrep/core-semgrep-policy-v4.json`
 - `tests/fixtures/semgrep/harvest/cursor/sample.pyfixture`
 - `tests/fixtures/semgrep/harvest/odoo/other_addon/data/bad_cron.xml`
@@ -447,6 +451,7 @@ Excluded directories: `memory-bank`
 - `tests/integration/__init__.py`
 - `tests/integration/test_agent_payload_projection.py`
 - `tests/integration/test_assurance_observation.py`
+- `tests/integration/test_leg_observation.py`
 - `tests/integration/test_limits.py`
 - `tests/integration/test_redaction.py`
 - `tests/integration/test_repository_metadata_observation.py`
