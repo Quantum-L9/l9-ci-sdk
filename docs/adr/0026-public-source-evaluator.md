@@ -314,3 +314,41 @@ another agent repeats it (campaign D23).
   outside `l9_ci`'s public packages, or a second scanner, is rejected.
 - `evaluate_source` never writes outside its private temporary tree, and the
   tree is gone after the function returns or raises.
+
+## Amendment 1 (2026-12-22): the result names the packaged rules that ran
+
+**Decision 4a.** `SourceEvaluation` gains `evaluated_rules`, a tuple of
+`EvaluatedRule(canonical_rule_id, provider_rule_id)`, and
+`SOURCE_EVALUATION_SCHEMA_VERSION` becomes `1.1.0`. The field has a default
+(`()`), so the change is additive (decision 7): a `1.0.0` consumer that probes
+the major keeps working and ignores it.
+
+**Why.** A clean result could not be told apart from a rule that never ran.
+A consumer holding a reference to a packaged rule (the LSP, for a defense
+pack's `semgrep_reference` candidates) therefore had to treat every referenced
+rule without a finding as unconfirmed, and reported clean code as incompletely
+analysed (issue #213). Only the SDK knows which rules it handed to Semgrep.
+
+**What is listed.** A packaged profile rule is listed when all of these hold:
+
+- the profile run is complete: no failure, complete coverage, no Semgrep
+  error. Otherwise the tuple is empty;
+- Semgrep's report lists the document under `paths.scanned` and does not
+  record it as skipped for every rule;
+- the rule applies to every document of the language: it names the language
+  and has no `paths` filter;
+- its canonical id resolves the way a finding's does (trusted
+  `metadata.l9.canonical_rule_id`, then the packaged identity map);
+- the report does not name the rule under `skipped_rules`, in an error, or as
+  skipped for the document. A rule set aside as `irrelevant_rule` stays
+  listed: Semgrep proved the document cannot match it.
+
+**What is not listed.** Community registry rules (`l9-standard`), because the
+SDK does not hold their definitions, and the rules of a `PackRuleset`, which
+the caller supplied and can already enumerate. An absent rule means "not
+confirmed", never "clean".
+
+**Witnesses.** `tests/evaluation/test_evaluate_source.py`: a clean edit names
+the packaged rules that ran; a finding's identity is among them; a pack rule
+and a rule packaged for another language are not listed; a failed run lists
+nothing; a skipped, errored or path-narrowed rule is not listed.
