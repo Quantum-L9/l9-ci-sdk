@@ -137,6 +137,7 @@ packages:
     - AgentFinding
     - AgentReviewPayload
     - EXECUTION_STATUSES
+    - LEG_CHECKS
     - OBSERVATION_PROTOCOL
     - OBSERVATION_SCHEMA_VERSION
     - OperationalLimits
@@ -149,11 +150,13 @@ packages:
     - build_observation
     - negotiate_versions
     - project_agent_review_payload
+    - project_leg_observation
     - project_mandatory_findings_observation
     - project_sarif_log
     - project_tests_observation
     - receipt_tests_status
     - validate_core_analyze_receipt
+    - validate_core_leg_evidence
     - validate_observation
     - validate_record_counts
     - validate_redaction

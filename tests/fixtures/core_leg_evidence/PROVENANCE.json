@@ -1,0 +1,9 @@
+{
+  "description": "Written by Core's tools/leg_evidence.py on 2026-12-22, not edited. It ran on a workstation, not in the nightly leg: a clean clone of Gate_SDK at the revision nightly run 51031810112 tested, after its own `make setup`, reading that run's uploaded pytest sessions with only their root directory renamed to the clone's.",
+  "file": "gate-sdk-51031810112-1.json",
+  "sha256": "b33afb7e8b2665eae06a0f197b8ce2beb0ff7fc918e2bdef8c034386f4ed6c6e",
+  "core_revision": "b006a0d843988a8def5058a1e4845c6e6fb986ea",
+  "subject_repository": "Quantum-L9/Gate_SDK",
+  "subject_revision": "8cbbf01e14916ec6906b92a604f8b11521326625",
+  "session_run_id": 51031810112
+}

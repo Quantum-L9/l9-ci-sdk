@@ -20,6 +20,7 @@ SUPPORTED_OBSERVATION_CHECKS = frozenset(
     {
         "l9.repository-metadata",
         "l9.transport-packet",
+        "l9.gate-sdk-alignment",
         "l9.sdk-validation",
         "l9.lint",
         "l9.tests",

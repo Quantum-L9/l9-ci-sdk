@@ -222,6 +222,25 @@ CLI:
         evidence are optional (l9.finding-waivers/v1 unchanged for existing
         ledgers, COMPAT-002); the observation adds no field or status, so
         Harness and Assurance accept it unchanged; no version bump.
+    observation_project_leg:
+      syntax: >-
+        l9-ci observation project-leg --check-id CHECK --input EVIDENCE
+        --repository OWNER/NAME --revision SHA --configuration-digest SHA256
+        --run-id RUN --attempt N --started-at TIME --completed-at TIME
+        --output OBSERVATION
+      description: >-
+        Project one Core l9.core-leg-evidence/v1 (validated against a
+        content-identical copy of Core's schema, l9_ci/schemas/external) into
+        the l9.lint, l9.transport-packet or l9.gate-sdk-alignment observation.
+        The status is derived, never asserted, and only a measured result is
+        passed or failed; everything unproven is error. A type check is never
+        lint. A repository with no Gate SDK dependency projects skipped with
+        the producer marker extensions[CHECK] = {"applicability":
+        "not_applicable", "basis": "no_gate_sdk_dependency"}; the Gate SDK
+        itself does so for l9.gate-sdk-alignment only, with basis
+        defines_gate_sdk. An unreadable manifest is error, never that marker.
+        Compatibility: additive; l9.gate-sdk-alignment is a new check id of
+        l9.observation/v1.
     observation_project_tests:
       syntax: >-
         l9-ci observation project-tests --input RECEIPT

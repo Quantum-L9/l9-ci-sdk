@@ -6,6 +6,11 @@ from .agent_payload import (
     AgentFinding,
     AgentReviewPayload,
 )
+from .leg_observation import (
+    LEG_CHECKS,
+    project_leg_observation,
+    validate_core_leg_evidence,
+)
 from .limits import OperationalLimits, validate_record_counts, validate_report_size
 from .observation import (
     EXECUTION_STATUSES,
@@ -39,6 +44,7 @@ __all__ = [
     "AgentFinding",
     "AgentReviewPayload",
     "EXECUTION_STATUSES",
+    "LEG_CHECKS",
     "OBSERVATION_PROTOCOL",
     "OBSERVATION_SCHEMA_VERSION",
     "OperationalLimits",
@@ -52,11 +58,13 @@ __all__ = [
     "build_observation",
     "negotiate_versions",
     "project_agent_review_payload",
+    "project_leg_observation",
     "project_mandatory_findings_observation",
     "project_sarif_log",
     "project_tests_observation",
     "receipt_tests_status",
     "validate_core_analyze_receipt",
+    "validate_core_leg_evidence",
     "validate_observation",
     "validate_record_counts",
     "validate_redaction",

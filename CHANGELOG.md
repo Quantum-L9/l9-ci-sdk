@@ -6,6 +6,18 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
+## Unreleased
+
+### Added
+
+- **`observation project-leg` projects a nightly leg's lint and Gate SDK
+  evidence.** From Core's `l9.core-leg-evidence/v1` it derives `l9.lint`,
+  `l9.transport-packet` and the new check `l9.gate-sdk-alignment`. No status is
+  asserted. A repository that does not depend on the Gate SDK gets a `skipped`
+  observation with an explicit not-applicable marker, so a missing observation
+  never reads as "does not apply". `l9_ci.integration` exports `LEG_CHECKS`,
+  `project_leg_observation` and `validate_core_leg_evidence`.
+
 ## 2.5.0 - 2026-12-22
 
 A minor release. One additive public field; no existing API, CLI behaviour,

@@ -12,7 +12,9 @@ from l9_ci.artifacts import canonical_json_bytes, load_and_validate_bundle
 from l9_ci.cli import ExitCode, OutputFormat
 from l9_ci.commands.errors import emit_error
 from l9_ci.integration import (
+    LEG_CHECKS,
     build_observation,
+    project_leg_observation,
     project_mandatory_findings_observation,
     project_tests_observation,
     validate_redaction,
@@ -126,6 +128,14 @@ def register_observation_commands(
     _add_common_execution_arguments(tests)
     tests.add_argument("--input", required=True, type=Path)
     tests.set_defaults(handler=handle_project_tests)
+
+    # No --status, same reason: each status is derived from Core's leg evidence
+    # (l9.core-leg-evidence/v1).
+    leg = commands.add_parser("project-leg")
+    _add_common_execution_arguments(leg)
+    leg.add_argument("--check-id", required=True, choices=sorted(LEG_CHECKS))
+    leg.add_argument("--input", required=True, type=Path)
+    leg.set_defaults(handler=handle_project_leg)
 
 
 def _add_common_execution_arguments(parser: argparse.ArgumentParser) -> None:
@@ -320,6 +330,31 @@ def handle_project_tests(args: argparse.Namespace) -> int:
         return emit_error(exc, output_format=OutputFormat(args.format))
     print(args.output)
     # A `failed` or `error` observation is a successful projection.
+    return int(ExitCode.SUCCESS)
+
+
+def handle_project_leg(args: argparse.Namespace) -> int:
+    try:
+        if not args.revision:
+            raise ValueError("--revision is required for observation project-leg")
+        payload = project_leg_observation(
+            args.input,
+            check_id=args.check_id,
+            repository=args.repository,
+            revision=args.revision,
+            configuration_digest=args.configuration_digest,
+            run_id=args.run_id,
+            attempt=args.attempt,
+            started_at=args.started_at,
+            completed_at=args.completed_at,
+            mode=args.mode,
+            source_path=None if args.input.is_absolute() else args.input.as_posix(),
+        )
+        _write_output(args.output, payload)
+    except (ValueError, OSError) as exc:
+        return emit_error(exc, output_format=OutputFormat(args.format))
+    print(args.output)
+    # A `failed`, `error` or `skipped` observation is a successful projection.
     return int(ExitCode.SUCCESS)
 
 
