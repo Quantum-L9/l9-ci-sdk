@@ -42,8 +42,8 @@ EXCLUDED_DIRS = {"memory-bank"}
 # here.
 GATE_COMMANDS = [
     "python -m compileall l9_ci",
-    "python -m ruff check l9_ci tests scripts",
-    "python -m ruff format --check l9_ci tests scripts",
+    "python -m ruff check .",
+    "python -m ruff format --check .",
     "python -m mypy l9_ci",
     'make --no-print-directory repo-test-fast PYTEST_ARGS="--cov=l9_ci --cov-branch --cov-fail-under=83"',
 ]

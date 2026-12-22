@@ -32,6 +32,8 @@
 #      No shadow mode. No blocking. Findings annotate; they do not fail closed.
 #   4. Emit machine-readable state (ci_summary.json, agent payload) and one
 #      stable-marker PR comment (<!-- l9-ci-audit-marker: v1 -->).
+# Ruff and mypy are not run here: ci.yml's required job "Lint, type-check, test,
+# coverage" runs both on every PR (`ruff .`, `mypy l9_ci`), as blocking steps.
 # The job named "L9 Self-CI Gate" is the branch-protection required check.
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -73,7 +75,6 @@ jobs:
       diff_unknown: ${{ steps.c.outputs.diff_unknown }}
       changed_count: ${{ steps.c.outputs.changed_count }}
       labels: ${{ steps.c.outputs.labels }}
-      python_changed: ${{ steps.c.outputs.python_changed }}
       docs_changed: ${{ steps.c.outputs.docs_changed }}
       dependency_changed: ${{ steps.c.outputs.dependency_changed }}
       semgrep_relevant: ${{ steps.c.outputs.semgrep_relevant }}
@@ -159,7 +160,6 @@ jobs:
               "diff_unknown": str(pr_class == "unknown_diff").lower(),
               "changed_count": str(len(changed)),
               "labels": json.dumps(labels),
-              "python_changed": str(python_changed).lower(),
               "docs_changed": str(pr_class == "docs_only").lower(),
               "dependency_changed": str(dependency_changed).lower(),
               "semgrep_relevant": str(python_changed).lower(),
@@ -303,69 +303,6 @@ jobs:
             echo "[PASS] Python syntax OK"
           fi
           exit 0
-
-  # ────────────────────────────────────────────────────────────────────────
-  # LINT — advisory, only when Python present
-  # ────────────────────────────────────────────────────────────────────────
-  lint:
-    name: Lint (Ruff, advisory)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: classify
-    if: needs.classify.outputs.python_changed == 'true'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-      - name: Install ruff (pinned via requirements-ci.txt)
-        run: |
-          # Pinned toolchain so the advisory lint gate is deterministic; ruff.toml
-          # pins the rule set so any ruff in that range produces the same result.
-          if [ -f requirements-ci.txt ]; then
-            pip install --quiet -r requirements-ci.txt
-          else
-            pip install --quiet ruff
-          fi
-      - name: Ruff check (advisory)
-        run: |
-          ruff check . --output-format=github || echo "::warning::ruff findings (advisory)"
-          ruff format --check . || echo "::warning::ruff format drift (advisory)"
-
-  # ────────────────────────────────────────────────────────────────────────
-  # TYPECHECK — advisory mypy gate, only when Python present
-  # ────────────────────────────────────────────────────────────────────────
-  typecheck:
-    name: Typecheck (mypy, advisory)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: classify
-    if: needs.classify.outputs.python_changed == 'true'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-      - name: Install type-check toolchain
-        run: |
-          if [ ! -f requirements-ci.txt ]; then
-            echo "[SKIP] no requirements-ci.txt (type-check toolchain undeclared)"
-            exit 0
-          fi
-          # requirements-ci.txt pulls in runtime deps + type stubs so mypy has
-          # real signatures for jsonschema / referencing / yaml.
-          pip install --quiet -r requirements-ci.txt
-      - name: Run mypy (advisory)
-        run: |
-          if [ ! -f requirements-ci.txt ] || [ ! -d l9_ci ]; then
-            echo "[SKIP] type-check surface not present"
-            exit 0
-          fi
-          mypy l9_ci || echo "::warning::mypy findings (advisory)"
 
   # ────────────────────────────────────────────────────────────────────────
   # SEMGREP — advisory L9 AST rules, only when Python present
@@ -525,8 +462,6 @@ jobs:
       - classify
       - secret_scan
       - validate
-      - lint
-      - typecheck
       - semgrep
       - audit
       - supply_chain
@@ -550,8 +485,6 @@ jobs:
           R_CLASSIFY: ${{ needs.classify.result }}
           R_SECRET: ${{ needs.secret_scan.result }}
           R_VALIDATE: ${{ needs.validate.result }}
-          R_LINT: ${{ needs.lint.result }}
-          R_TYPECHECK: ${{ needs.typecheck.result }}
           R_SEMGREP: ${{ needs.semgrep.result }}
           R_AUDIT: ${{ needs.audit.result }}
           R_SUPPLY: ${{ needs.supply_chain.result }}
@@ -586,8 +519,6 @@ jobs:
                   "classify": os.environ.get("R_CLASSIFY", "missing"),
                   "secret_scan": os.environ.get("R_SECRET", "missing"),
                   "validate": os.environ.get("R_VALIDATE", "missing"),
-                  "lint": os.environ.get("R_LINT", "missing"),
-                  "typecheck": os.environ.get("R_TYPECHECK", "missing"),
                   "semgrep": os.environ.get("R_SEMGREP", "missing"),
                   "audit": os.environ.get("R_AUDIT", "missing"),
                   "supply_chain": os.environ.get("R_SUPPLY", "missing"),
