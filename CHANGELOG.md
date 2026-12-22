@@ -6,6 +6,31 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
+## 2.5.0 - 2026-12-22
+
+A minor release. One additive public field; no existing API, CLI behaviour,
+artifact or rule changes.
+
+### Added
+
+- **`evaluate_source` names the packaged rules that ran (#213, ADR 0026
+  Amendment 1).** `SourceEvaluation.evaluated_rules` is a tuple of
+  `EvaluatedRule(canonical_rule_id, provider_rule_id)`, exported from
+  `l9_ci.evaluation`, and `SOURCE_EVALUATION_SCHEMA_VERSION` is `1.1.0`. A
+  consumer can now tell "this rule ran and found nothing" from "this rule never
+  ran" without reading a private module. A rule is listed only for a complete
+  profile run over a document Semgrep reports as scanned, when the rule applies
+  to every document of the language and Semgrep's report does not name it as
+  skipped or errored. Registry rules and the caller's own pack rules are not
+  listed. The field defaults to `()`, so a consumer of `1.0.0` is unaffected.
+
+### Fixed
+
+- **`.l9/compatibility.yaml` declares the finding-bundle schema version the
+  writer emits.** It said `1.1.0` while `FINDING_BUNDLE_SCHEMA_VERSION` has
+  been `1.2.0` since ADR 0023. `docs/COMPATIBILITY_MATRIX.md` is corrected the
+  same way. No artifact changes.
+
 ## 2.4.0 - 2026-12-16
 
 ### Added

@@ -60,7 +60,7 @@ from l9_ci.rulesets.semgrep.consumer import (
 )
 
 SOURCE_EVALUATION_PROTOCOL = "l9.source-evaluation"
-SOURCE_EVALUATION_SCHEMA_VERSION = "1.0.0"
+SOURCE_EVALUATION_SCHEMA_VERSION = "1.1.0"
 
 # The community registry ruleset per language, composed exactly as
 # ``l9-ci semgrep run`` composes it for a profile that includes it.
@@ -128,6 +128,14 @@ class PackRuleset:
 
 
 @dataclass(frozen=True, slots=True)
+class EvaluatedRule:
+    """One packaged profile rule that ran over the document (decision 4a)."""
+
+    canonical_rule_id: str
+    provider_rule_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class SourceEvaluation:
     """The result of one ``evaluate_source`` call (ADR 0026 decision 4)."""
 
@@ -144,9 +152,16 @@ class SourceEvaluation:
     complete: bool
     protocol: str = SOURCE_EVALUATION_PROTOCOL
     schema_version: str = SOURCE_EVALUATION_SCHEMA_VERSION
+    evaluated_rules: tuple[EvaluatedRule, ...] = ()
 
     def __post_init__(self) -> None:
-        for name in ("evidence", "findings", "failures", "limitations"):
+        for name in (
+            "evidence",
+            "findings",
+            "failures",
+            "limitations",
+            "evaluated_rules",
+        ):
             object.__setattr__(self, name, tuple(getattr(self, name)))
         known = {record.evidence_id for record in self.evidence}
         dangling = sorted(
@@ -490,6 +505,121 @@ def _report_errors(report: Path) -> tuple[str, ...]:
     return tuple(kinds)
 
 
+_LANGUAGE_NAMES: dict[str, frozenset[str]] = {
+    "python": frozenset({"python", "python2", "python3", "py"}),
+    "typescript": frozenset({"typescript", "ts"}),
+}
+# A rule Semgrep sets aside for a target because the target lacks text the rule
+# needs in order to match. It is a proof of no match, not an unevaluated rule.
+_SKIP_REASON_NO_MATCH_POSSIBLE = "irrelevant_rule"
+
+
+def _packaged_rule_identities(
+    packaged_files: tuple[Path, ...], language: str, identity_map: RuleIdentityMap
+) -> tuple[EvaluatedRule, ...]:
+    """Packaged profile rules that apply to every document of ``language``.
+
+    A rule is listed only when its identity resolves the way a finding's does
+    (trusted ``metadata.l9.canonical_rule_id``, then the identity map) and when
+    nothing in the rule narrows it to some documents: a rule with a ``paths``
+    filter, or one that does not name the language, is left out, because the
+    SDK cannot say from its definition that it ran over this document.
+    """
+    names = _LANGUAGE_NAMES.get(language, frozenset({language}))
+    rules: dict[tuple[str, str], EvaluatedRule] = {}
+    for source in packaged_files:
+        try:
+            document = yaml.safe_load(source.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+            continue
+        entries = document.get("rules") if isinstance(document, dict) else None
+        if not isinstance(entries, list):
+            continue
+        for rule in entries:
+            if not isinstance(rule, dict) or "paths" in rule:
+                continue
+            rule_id = rule.get("id")
+            languages = rule.get("languages")
+            if not isinstance(rule_id, str) or not rule_id:
+                continue
+            if not isinstance(languages, list) or not names.intersection(
+                str(name) for name in languages
+            ):
+                continue
+            metadata = rule.get("metadata")
+            l9_metadata = metadata.get("l9") if isinstance(metadata, dict) else None
+            trusted = (
+                l9_metadata.get("canonical_rule_id")
+                if isinstance(l9_metadata, dict)
+                else None
+            )
+            canonical = (
+                trusted.strip()
+                if isinstance(trusted, str) and trusted.strip()
+                else identity_map.rules.get(rule_id)
+            )
+            if not canonical:
+                continue
+            rules[(canonical, rule_id)] = EvaluatedRule(
+                canonical_rule_id=canonical, provider_rule_id=rule_id
+            )
+    return tuple(rules[key] for key in sorted(rules))
+
+
+def _unapplied_rule_ids(report: Path, path: str) -> frozenset[str] | None:
+    """Rule ids Semgrep's report says were not applied to ``path``.
+
+    ``None`` when the report cannot show that ``path`` was scanned at all: it
+    is unreadable, does not list ``path`` under ``paths.scanned``, or records
+    ``path`` as skipped for every rule.
+    """
+    try:
+        document = json.loads(report.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(document, dict):
+        return None
+    paths = document.get("paths")
+    scanned = paths.get("scanned") if isinstance(paths, dict) else None
+    if not isinstance(scanned, list) or path not in scanned:
+        return None
+    unapplied: set[str] = set()
+    for key in ("skipped_rules", "errors"):
+        entries = document.get(key)
+        for entry in entries if isinstance(entries, list) else ():
+            rule_id = entry.get("rule_id") if isinstance(entry, dict) else None
+            if isinstance(rule_id, str) and rule_id:
+                unapplied.add(rule_id)
+    skipped = paths.get("skipped") if isinstance(paths, dict) else None
+    for entry in skipped if isinstance(skipped, list) else ():
+        if not isinstance(entry, dict) or entry.get("path") != path:
+            continue
+        rule_id = entry.get("rule_id")
+        if not isinstance(rule_id, str) or not rule_id:
+            return None
+        if entry.get("reason") != _SKIP_REASON_NO_MATCH_POSSIBLE:
+            unapplied.add(rule_id)
+    return frozenset(unapplied)
+
+
+def _evaluated_rules(
+    candidates: tuple[EvaluatedRule, ...], report: Path, path: str
+) -> tuple[EvaluatedRule, ...]:
+    """The candidates the run applied to ``path``; none when that is unproven."""
+    unapplied = _unapplied_rule_ids(report, path)
+    if unapplied is None:
+        return ()
+    return tuple(
+        rule
+        for rule in candidates
+        if not any(
+            reported == rule.provider_rule_id
+            or reported.endswith("." + rule.provider_rule_id)
+            for reported in unapplied
+        )
+    )
+
+
 def _complete(result: Any, report: Path, label: str) -> tuple[bool, tuple[str, ...]]:
     errors = _report_errors(report)
     complete = (
@@ -588,6 +718,17 @@ def evaluate_source(
             profile, workspace / _PROFILE_REPORT, f"profile {ruleset}"
         )
         limitations.extend(notes)
+        # Listed only for a complete profile run: after a failure, a timeout
+        # or a Semgrep error nothing is claimed to have been evaluated.
+        evaluated_rules = (
+            _evaluated_rules(
+                _packaged_rule_identities(packaged_files, language, identity_map),
+                workspace / _PROFILE_REPORT,
+                normalized_path,
+            )
+            if complete
+            else ()
+        )
 
         if pack is not None:
             pack_arguments: list[str] = []
@@ -646,4 +787,5 @@ def evaluate_source(
         failures=tuple(failures),
         limitations=tuple(dict.fromkeys(limitations)),
         complete=complete,
+        evaluated_rules=evaluated_rules,
     )

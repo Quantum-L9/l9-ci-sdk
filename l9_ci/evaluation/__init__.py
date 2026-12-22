@@ -5,6 +5,7 @@ from __future__ import annotations
 from .source import (
     SOURCE_EVALUATION_PROTOCOL,
     SOURCE_EVALUATION_SCHEMA_VERSION,
+    EvaluatedRule,
     PackRuleset,
     SourceEvaluation,
     SourceEvaluationError,
@@ -12,6 +13,7 @@ from .source import (
 )
 
 __all__ = [
+    "EvaluatedRule",
     "PackRuleset",
     "SOURCE_EVALUATION_PROTOCOL",
     "SOURCE_EVALUATION_SCHEMA_VERSION",
