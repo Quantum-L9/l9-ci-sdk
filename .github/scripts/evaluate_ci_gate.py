@@ -9,8 +9,8 @@ Debt-node policy ("build the rails first"):
   - `UNKNOWN-DIFF` follows its rule mode (advisory on debt nodes today; the
     canonical mature default is fail-closed/blocking). This is the one lever a
     platform owner flips to promote the node toward canonical strictness.
-  - Every other gate (lint, type, audit, semgrep, supply-chain, docs, skipped
-    optional jobs) is advisory and surfaced but never blocks.
+  - Every other gate (validate, audit, semgrep, supply-chain, skipped optional
+    jobs) is advisory and surfaced but never blocks.
 
 Reads ci_context.json (path via CI_CONTEXT_PATH) and rule-modes policy
 (path via RULE_MODES_PATH). Exit code 1 == gate blocks merge.

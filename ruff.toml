@@ -11,7 +11,7 @@
 #
 # The rule selection is pinned EXPLICITLY rather than relying on Ruff's built-in
 # defaults. Ruff's implicit default `select` changed between 0.15.x and 0.16.0,
-# and CI installs Ruff unpinned; without an explicit `select` the advisory lint
+# and CI installs Ruff unpinned; without an explicit `select` the lint
 # gate would surface a different rule set depending on which Ruff version the
 # runner happened to resolve. Pinning the rule set makes `ruff check` and
 # `ruff format --check` deterministic across those versions.

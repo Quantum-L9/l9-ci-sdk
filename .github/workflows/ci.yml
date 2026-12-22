@@ -2,12 +2,14 @@
 name: SDK self-validation
 
 on:
+  # main only: a branch push with an open PR is already covered by the
+  # pull_request run, so "**" ran this whole job twice per PR head.
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   # The whole suite with branch coverage runs here (and on dispatch); pull
-  # requests and pushes run the bounded selection (Core's PR test-expense
+  # requests and pushes to main run the bounded selection (Core's PR test-expense
   # judge, make-v2).
   schedule:
     - cron: "41 5 * * *"
@@ -45,11 +47,11 @@ jobs:
       - name: ruff check
         id: ruff_check
         continue-on-error: true
-        run: python -m ruff check l9_ci tests scripts
+        run: python -m ruff check .
       - name: ruff format check
         id: ruff_format
         continue-on-error: true
-        run: python -m ruff format --check l9_ci tests scripts
+        run: python -m ruff format --check .
       - name: mypy
         id: mypy
         continue-on-error: true

@@ -58,11 +58,13 @@ layers rather than independent contract roots.
 ## CI/CD topology
 
 ```text
-PR/push/dispatch
+PR/push to main/dispatch (ci.yml also nightly)
+  -> ci.yml
+     -> validate: ruff, mypy, tests, coverage, evidence, manifest (required, blocking)
   -> l9-self-ci.yml
      -> classify
      -> secret_scan (only default hard block)
-     -> validate, lint, typecheck, semgrep, audit, supply_chain (advisory)
+     -> validate, semgrep, audit, supply_chain (advisory)
      -> pr_pipeline_gate (rule-mode aware)
 
 pull_request / merge_group (GitHub organization required-workflow ruleset)

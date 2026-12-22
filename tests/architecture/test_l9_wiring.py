@@ -37,9 +37,10 @@ import importlib.util
 import json
 import re
 from pathlib import Path
-from typing import Iterator
+from typing import Any, Iterator
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
@@ -233,6 +234,44 @@ def test_least_privilege_permissions(workflow: Path) -> None:
     assert forbidden == set(), (
         f"{workflow.name} requests forbidden write scopes: {sorted(forbidden)}"
     )
+
+
+def _load_workflow(name: str) -> dict[object, Any]:
+    document = yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+    assert isinstance(document, dict)
+    return document
+
+
+def test_a_pull_request_head_runs_self_validation_once() -> None:
+    # `push: ["**"]` beside `pull_request` ran the whole job twice per PR head.
+    workflow = _load_workflow("ci.yml")
+    triggers = workflow.get("on", workflow.get(True))
+    assert isinstance(triggers, dict)
+    assert triggers["push"] == {"branches": ["main"]}
+    assert "pull_request" in triggers
+    assert triggers["pull_request"] is None, "a filter would leave some PRs unrun"
+
+
+def test_ruff_and_mypy_run_only_in_the_required_job() -> None:
+    # The required check runs them over the whole tree; an advisory copy in
+    # l9-self-ci.yml repeated them and could never change a verdict.
+    validate = _load_workflow("ci.yml")["jobs"]["validate"]
+    assert validate["name"] == "Lint, type-check, test, coverage"
+    commands = {step.get("run") for step in validate["steps"]}
+    assert {
+        "python -m ruff check .",
+        "python -m ruff format --check .",
+        "python -m mypy l9_ci",
+    } <= commands
+    self_ci = _load_workflow("l9-self-ci.yml")["jobs"]
+    repeated = [
+        f"{job_id}: {line.strip()}"
+        for job_id, job in self_ci.items()
+        for step in job["steps"]
+        for line in str(step.get("run", "")).splitlines()
+        if re.match(r"\s*(python3? -m )?(ruff|mypy)\s", line)
+    ]
+    assert repeated == [], f"l9-self-ci.yml repeats ci.yml static checks: {repeated}"
 
 
 def test_governance_files_are_valid_json() -> None:

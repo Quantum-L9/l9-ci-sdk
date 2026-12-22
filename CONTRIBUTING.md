@@ -50,7 +50,8 @@ pytest -q
 |---|---|
 | New secret scan | Blocking |
 | Final self-CI gate | Rule-mode aware; blocks configured blocking rules |
-| Ruff, mypy, validation, Semgrep, audit, SBOM | Advisory |
+| `Lint, type-check, test, coverage` (`ci.yml`: Ruff, mypy, tests) | Blocking (required check) |
+| Self-CI validation, Semgrep, audit, SBOM | Advisory |
 | Five Core analysis profiles | Advisory/non-strict |
 
 The live repository differs from the organization template in one material way:

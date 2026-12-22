@@ -39,10 +39,12 @@ updated: 2026-07-27
 
 ## Live CI facts
 
-- Self-CI has 9 jobs.
+- Self-CI has 7 jobs.
 - New-secret scanning is the only default hard-blocking job.
 - The final gate is rule-mode aware.
-- Ruff, mypy, validation, Semgrep, audit, and SBOM are advisory.
+- Self-CI validation, Semgrep, audit, and SBOM are advisory. Ruff and mypy run
+  once per PR, blocking, in `ci.yml`'s required job
+  `Lint, type-check, test, coverage`.
 - Organization analysis (`Analyze (central Core)`) is run by the org ruleset
   from `Quantum-L9/l9-ci-core` `main` `org-ci.yml`; no Core caller, Core
   SHA, or SDK SHA lives in this tree.
