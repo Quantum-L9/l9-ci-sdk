@@ -165,6 +165,7 @@ packages:
     - render_success
   l9_ci.rulesets: []
   l9_ci.evaluation:
+    - EvaluatedRule
     - PackRuleset
     - SOURCE_EVALUATION_PROTOCOL
     - SOURCE_EVALUATION_SCHEMA_VERSION

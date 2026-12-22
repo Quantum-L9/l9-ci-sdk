@@ -10,17 +10,23 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 import os
 import tempfile
 from pathlib import Path
 
 import pytest
+import yaml
 
 import l9_ci
 from l9_ci.contracts import CoverageStatus, ProviderFailureType
+from l9_ci.evaluation import source as source_module
+from l9_ci.identity import RuleIdentityMap
+from l9_ci.rulesets.semgrep import ruleset_dir
 from l9_ci.evaluation import (
     SOURCE_EVALUATION_PROTOCOL,
     SOURCE_EVALUATION_SCHEMA_VERSION,
+    EvaluatedRule,
     PackRuleset,
     SourceEvaluation,
     SourceEvaluationError,
@@ -180,6 +186,7 @@ def test_b01_the_evaluator_reuses_the_existing_provider_and_sequence() -> None:
 
 def test_b02_exports_are_exact() -> None:
     assert l9_ci.evaluation.__all__ == [
+        "EvaluatedRule",
         "PackRuleset",
         "SOURCE_EVALUATION_PROTOCOL",
         "SOURCE_EVALUATION_SCHEMA_VERSION",
@@ -188,8 +195,8 @@ def test_b02_exports_are_exact() -> None:
         "evaluate_source",
     ]
     assert SOURCE_EVALUATION_PROTOCOL == "l9.source-evaluation"
-    assert SOURCE_EVALUATION_SCHEMA_VERSION == "1.0.0"
-    assert l9_ci.__version__ == "2.4.0"
+    assert SOURCE_EVALUATION_SCHEMA_VERSION == "1.1.0"
+    assert l9_ci.__version__ == "2.5.0"
 
 
 @pytest.mark.parametrize(
@@ -469,3 +476,211 @@ class TestAuditorFindings:
         )
         assert written == []
         assert list(private_tmp.iterdir()) == []
+
+
+# --- Evaluated rules (ADR 0026 decision 4a; l9-ci-sdk issue #213): a caller
+# can tell "this rule ran and found nothing" from "this rule never ran".
+
+BROAD_EXCEPT = EvaluatedRule(
+    canonical_rule_id="L9-PYTHON-BROAD-EXCEPT",
+    provider_rule_id="l9.baseline.python.broad-except",
+)
+EXEC_EVAL = EvaluatedRule(
+    canonical_rule_id=PACKAGED_CANONICAL, provider_rule_id=PACKAGED_RULE
+)
+
+
+@requires_semgrep
+def test_a_clean_edit_names_the_packaged_rules_that_ran(private_tmp: Path) -> None:
+    result = evaluate_source("pkg/service.py", KNOWN_GOOD, "l9-baseline")
+
+    assert result.complete is True
+    assert result.findings == ()
+    assert BROAD_EXCEPT in result.evaluated_rules
+    assert EXEC_EVAL in result.evaluated_rules
+    assert list(result.evaluated_rules) == sorted(
+        result.evaluated_rules,
+        key=lambda rule: (rule.canonical_rule_id, rule.provider_rule_id),
+    )
+
+
+@requires_semgrep
+def test_a_finding_carries_the_identity_its_rule_is_listed_under(
+    private_tmp: Path,
+) -> None:
+    result = evaluate_source("pkg/service.py", KNOWN_BAD, "l9-baseline")
+
+    listed = {
+        (rule.canonical_rule_id, rule.provider_rule_id)
+        for rule in result.evaluated_rules
+    }
+    reported = {
+        (finding.canonical_rule_id, finding.provider_rule_id)
+        for finding in result.findings
+    }
+    assert (PACKAGED_CANONICAL, PACKAGED_RULE) in reported
+    assert reported <= listed
+
+
+@requires_semgrep
+def test_a_rule_the_profile_does_not_run_on_the_document_is_not_listed(
+    private_tmp: Path,
+) -> None:
+    result = evaluate_source(
+        "pkg/service.py",
+        KNOWN_GOOD,
+        "l9-baseline",
+        pack=_pack({"rules.yml": PACK_RULE}),
+    )
+
+    assert result.complete is True
+    canonical = {rule.canonical_rule_id for rule in result.evaluated_rules}
+    # Only packaged profile rules are listed: not the pack's own rule, and no
+    # rule packaged for another language.
+    assert "PACK-ACME-NO-PRINT-CALL" not in canonical
+    provider = {rule.provider_rule_id for rule in result.evaluated_rules}
+    assert provider and provider <= _packaged_ids("python")
+    assert not provider & (_packaged_ids("typescript") - _packaged_ids("python"))
+
+
+def _packaged_ids(language: str) -> set[str]:
+    return {
+        rule["id"]
+        for source in sorted(ruleset_dir(language).glob("*.yml"))
+        for rule in yaml.safe_load(source.read_text(encoding="utf-8"))["rules"]
+    }
+
+
+def test_a_failed_run_lists_no_evaluated_rule(
+    private_tmp: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    empty = tmp_path / "empty-path"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+
+    result = evaluate_source("pkg/service.py", KNOWN_GOOD, "l9-baseline")
+
+    assert result.complete is False
+    assert result.evaluated_rules == ()
+
+
+def _report(tmp_path: Path, **document: object) -> Path:
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps(document), encoding="utf-8")
+    return report
+
+
+CANDIDATES = (BROAD_EXCEPT, EXEC_EVAL)
+SCANNED = {"scanned": ["pkg/service.py"]}
+
+
+def test_a_rule_semgrep_skipped_is_not_listed(tmp_path: Path) -> None:
+    report = _report(
+        tmp_path,
+        paths=SCANNED,
+        errors=[],
+        skipped_rules=[{"rule_id": "tmp.x." + BROAD_EXCEPT.provider_rule_id}],
+    )
+
+    assert source_module._evaluated_rules(CANDIDATES, report, "pkg/service.py") == (
+        EXEC_EVAL,
+    )
+
+
+def test_a_rule_named_by_a_semgrep_error_is_not_listed(tmp_path: Path) -> None:
+    report = _report(
+        tmp_path,
+        paths=SCANNED,
+        errors=[{"type": "Timeout", "rule_id": EXEC_EVAL.provider_rule_id}],
+        skipped_rules=[],
+    )
+
+    assert source_module._evaluated_rules(CANDIDATES, report, "pkg/service.py") == (
+        BROAD_EXCEPT,
+    )
+
+
+def test_a_rule_skipped_for_the_document_is_not_listed(tmp_path: Path) -> None:
+    skipped = {"path": "pkg/service.py", "rule_id": BROAD_EXCEPT.provider_rule_id}
+    report = _report(
+        tmp_path,
+        paths={**SCANNED, "skipped": [{**skipped, "reason": "too_many_matches"}]},
+    )
+    assert source_module._evaluated_rules(CANDIDATES, report, "pkg/service.py") == (
+        EXEC_EVAL,
+    )
+
+    # A rule set aside because the document cannot match it did evaluate it.
+    report = _report(
+        tmp_path,
+        paths={**SCANNED, "skipped": [{**skipped, "reason": "irrelevant_rule"}]},
+    )
+    assert (
+        source_module._evaluated_rules(CANDIDATES, report, "pkg/service.py")
+        == CANDIDATES
+    )
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        {"paths": {"scanned": []}},
+        {"paths": {"scanned": ["pkg/other.py"]}},
+        {"paths": {**SCANNED, "skipped": [{"path": "pkg/service.py"}]}},
+        {"results": []},
+    ],
+)
+def test_no_rule_is_listed_when_the_report_does_not_show_the_document_scanned(
+    tmp_path: Path, document: dict[str, object]
+) -> None:
+    report = _report(tmp_path, **document)
+
+    assert source_module._evaluated_rules(CANDIDATES, report, "pkg/service.py") == ()
+
+
+def test_no_rule_is_listed_for_an_unreadable_report(tmp_path: Path) -> None:
+    missing = tmp_path / "absent.json"
+    assert source_module._evaluated_rules(CANDIDATES, missing, "pkg/service.py") == ()
+    garbled = tmp_path / "garbled.json"
+    garbled.write_text("{not json", encoding="utf-8")
+    assert source_module._evaluated_rules(CANDIDATES, garbled, "pkg/service.py") == ()
+
+
+def test_a_rule_narrowed_to_some_documents_is_not_a_candidate(tmp_path: Path) -> None:
+    rules = tmp_path / "rules.yml"
+    rules.write_text(
+        """rules:
+  - id: l9.sample.python.everywhere
+    languages: [python]
+    metadata: {l9: {canonical_rule_id: L9-SAMPLE-EVERYWHERE}}
+    pattern: a
+  - id: l9.sample.python.mapped
+    languages: [python]
+    pattern: b
+  - id: l9.sample.python.unmapped
+    languages: [python]
+    pattern: c
+  - id: l9.sample.python.narrowed
+    languages: [python]
+    paths: {include: ["src/*.py"]}
+    metadata: {l9: {canonical_rule_id: L9-SAMPLE-NARROWED}}
+    pattern: d
+  - id: l9.sample.typescript.other
+    languages: [typescript]
+    metadata: {l9: {canonical_rule_id: L9-SAMPLE-OTHER-LANGUAGE}}
+    pattern: e
+""",
+        encoding="utf-8",
+    )
+    identity_map = RuleIdentityMap(
+        provider_id="semgrep",
+        version="1.0.0",
+        rules={"l9.sample.python.mapped": "L9-SAMPLE-MAPPED"},
+    )
+
+    assert source_module._packaged_rule_identities(
+        (rules,), "python", identity_map
+    ) == (
+        EvaluatedRule("L9-SAMPLE-EVERYWHERE", "l9.sample.python.everywhere"),
+        EvaluatedRule("L9-SAMPLE-MAPPED", "l9.sample.python.mapped"),
+    )
