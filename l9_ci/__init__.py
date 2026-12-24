@@ -3,7 +3,7 @@
 # Canonical SDK version. Keep pyproject.toml synchronized; architecture tests
 # enforce exact equality so source execution and installed wheels cannot report
 # different producer identities.
-__version__ = "2.5.0"
+__version__ = "2.6.0"
 
 from . import (
     artifacts,
