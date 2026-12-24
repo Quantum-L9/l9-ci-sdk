@@ -5,15 +5,7 @@
   "description": "What one nightly full-suite leg measured beside its Analyze receipt: each lint command of the repository's own `check` phase, and the repository's Gate SDK dependency. Facts only; l9-ci-sdk derives every status.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "schema",
-    "repository",
-    "revision",
-    "run_id",
-    "run_attempt",
-    "lint",
-    "gate_sdk"
-  ],
+  "required": ["schema", "repository", "revision", "run_id", "run_attempt", "lint", "gate_sdk"],
   "properties": {
     "schema": {
       "const": "l9.core-leg-evidence/v1"
@@ -37,32 +29,17 @@
     "lint": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "status",
-        "reason",
-        "workspace_changed",
-        "commands",
-        "not_lint"
-      ],
+      "required": ["status", "reason", "workspace_changed", "commands", "not_lint"],
       "properties": {
         "status": {
-          "enum": [
-            "known",
-            "unknown"
-          ]
+          "enum": ["known", "unknown"]
         },
         "reason": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": ["string", "null"],
           "minLength": 1
         },
         "workspace_changed": {
-          "type": [
-            "boolean",
-            "null"
-          ],
+          "type": ["boolean", "null"],
           "description": "A tracked or untracked file differs from the tested revision, so a lint failure may not be the revision's own."
         },
         "commands": {
@@ -70,21 +47,10 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "tool",
-              "cwd",
-              "argv",
-              "exit",
-              "seconds"
-            ],
+            "required": ["tool", "cwd", "argv", "exit", "seconds"],
             "properties": {
               "tool": {
-                "enum": [
-                  "ruff",
-                  "biome",
-                  "eslint",
-                  "prettier"
-                ]
+                "enum": ["ruff", "biome", "eslint", "prettier"]
               },
               "cwd": {
                 "type": "string",
@@ -98,10 +64,7 @@
                 }
               },
               "exit": {
-                "type": [
-                  "integer",
-                  "null"
-                ]
+                "type": ["integer", "null"]
               },
               "seconds": {
                 "type": "number",
@@ -123,36 +86,18 @@
     "gate_sdk": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "dependency",
-        "locked",
-        "installed",
-        "release",
-        "packet_tests"
-      ],
+      "required": ["dependency", "locked", "installed", "release", "packet_tests"],
       "properties": {
         "dependency": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "status",
-            "reason",
-            "declared_in"
-          ],
+          "required": ["status", "reason", "declared_in"],
           "properties": {
             "status": {
-              "enum": [
-                "declared",
-                "defines",
-                "none",
-                "unreadable"
-              ]
+              "enum": ["declared", "defines", "none", "unreadable"]
             },
             "reason": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1
             },
             "declared_in": {
@@ -160,10 +105,7 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "path",
-                  "requirement"
-                ],
+                "required": ["path", "requirement"],
                 "properties": {
                   "path": {
                     "type": "string",
@@ -181,31 +123,18 @@
         "locked": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "version",
-            "commit",
-            "reason"
-          ],
+          "required": ["version", "commit", "reason"],
           "properties": {
             "version": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1
             },
             "commit": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "pattern": "^[0-9a-f]{40}$"
             },
             "reason": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1
             }
           }
@@ -213,31 +142,18 @@
         "installed": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "version",
-            "commit",
-            "reason"
-          ],
+          "required": ["version", "commit", "reason"],
           "properties": {
             "version": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1
             },
             "commit": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "pattern": "^[0-9a-f]{40}$"
             },
             "reason": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1
             }
           }
@@ -245,31 +161,18 @@
         "release": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "version",
-            "commit",
-            "reason"
-          ],
+          "required": ["version", "commit", "reason"],
           "properties": {
             "version": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1
             },
             "commit": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "pattern": "^[0-9a-f]{40}$"
             },
             "reason": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1
             }
           }
@@ -288,16 +191,10 @@
           ],
           "properties": {
             "status": {
-              "enum": [
-                "known",
-                "unknown"
-              ]
+              "enum": ["known", "unknown"]
             },
             "reason": {
-              "type": [
-                "string",
-                "null"
-              ],
+              "type": ["string", "null"],
               "minLength": 1
             },
             "files": {
