@@ -6,7 +6,11 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
-## Unreleased
+## 2.6.0 - 2026-12-24
+
+A minor release. One additive CLI command, three additive exports and one new
+observation check name; no existing API, CLI behaviour, artifact or rule
+changes.
 
 ### Added
 
@@ -17,6 +21,13 @@ takes the GitHub Release notes from that section.
   observation with an explicit not-applicable marker, so a missing observation
   never reads as "does not apply". `l9_ci.integration` exports `LEG_CHECKS`,
   `project_leg_observation` and `validate_core_leg_evidence`.
+
+### Changed
+
+- **This repository's own CI runs ruff, mypy and self-validation once per pull
+  request (#215).** `ci.yml`'s required job checks the whole tree with ruff and
+  runs on pushes to `main` only; the advisory `lint` and `typecheck` jobs of
+  `l9-self-ci.yml` are gone. Nothing in the released package changes.
 
 ## 2.5.0 - 2026-12-22
 
