@@ -9,6 +9,15 @@
       "source_revision": "a74d65624f6c35fd949bb138e0c076cfc9b2abeb",
       "source_sha256": "1c12698f00e5267b1ec0c76fd04146d3055023d8b2a7ac164a3fd85e348b7311",
       "canonical_sha256": "139c23d9d08cd3686cad8a2fcdac9499af1062bb43010be3139c2779671c8cce"
+    },
+    {
+      "file": "core-leg-evidence.v1.schema.json",
+      "contract": "l9.core-leg-evidence/v1",
+      "owner": "Quantum-L9/l9-ci-core",
+      "source_path": ".l9/core-leg-evidence.schema.json",
+      "source_revision": "b006a0d843988a8def5058a1e4845c6e6fb986ea",
+      "source_sha256": "b0f9f3de0a267054d8712dedccc8386663833c13f3a1a88443daa9dbb0bab3ca",
+      "canonical_sha256": "d7cef386819c918eb4e7240e2daecaab8792dcbe853eb9bda380ffe50d306c4c"
     }
   ]
 }
