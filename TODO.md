@@ -4,10 +4,11 @@ Follow-ups tracked outside the current change set.
 
 ## Issue unblock (session reference)
 
-**Cluster:** Quantum-L9/l9-ci-sdk#86
-**Owning fix:** https://github.com/Quantum-L9/l9-ci-sdk/pull/85 (`0dee89c`)
-**Next:** human letters on leftover OPEN issues; do not chain l9-pr-remediation while open_issues=10
-**Pickup:** Graphiti PICKUP written 2026-09-02
+**Cluster:** Quantum-L9/l9-ci-sdk#156, #157, #158 and the #187 findings
+**Owning fix:** branch `agent/claude-code/oic-c2-issue-convergence`, spec
+[`docs/specs/OIC-C2-issue-convergence.md`](docs/specs/OIC-C2-issue-convergence.md)
+**Next:** after the merge, close #156, #157 and #158; dismiss code-scanning alerts 1870 and 1871
+**Pickup:** memory breadcrumb written 2026-12-24
 
 ## generated_at provenance
 

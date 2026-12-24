@@ -102,6 +102,10 @@ class ProviderNormalizationContext:
     # reconciled when its suffix belongs to any of them. Empty means unknown:
     # the provider then takes every language that claims a scanned file.
     languages: tuple[str, ...] = ()
+    # The executed request's ``arguments``. A provider whose report names a
+    # rule by where its configuration sits needs them to undo that. Empty
+    # when the report was imported, not executed.
+    execution_arguments: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

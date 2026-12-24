@@ -1,6 +1,6 @@
 # Consolidated Manifest
 
-Files: 503
+Files: 505
 Excluded directories: `memory-bank`
 
 ## Contents
@@ -168,6 +168,7 @@ Excluded directories: `memory-bank`
 - `docs/release/v1.0.0-unblocking-plan.md`
 - `docs/source/phase-4.md`
 - `docs/source/sdk-spec.md`
+- `docs/specs/OIC-C2-issue-convergence.md`
 - `docs/templates/l9-yaml-governance-caller.yml`
 - `l9_ci/__init__.py`
 - `l9_ci/__main__.py`
@@ -426,7 +427,7 @@ Excluded directories: `memory-bank`
 - `tests/fixtures/semgrep/rules/python/l9-baseline-security.pyfixture`
 - `tests/fixtures/semgrep/rules/python/l9-file-permissions.pyfixture`
 - `tests/fixtures/semgrep/rules/python/l9-handler-signature.py`
-- `tests/fixtures/semgrep/rules/python/l9-logging.py`
+- `tests/fixtures/semgrep/rules/python/l9-logging.pyfixture`
 - `tests/fixtures/semgrep/rules/python/l9-routing.py`
 - `tests/fixtures/semgrep/rules/python/l9-routing.pyfixture`
 - `tests/fixtures/semgrep/rules/python/l9-transport.py`
@@ -477,6 +478,7 @@ Excluded directories: `memory-bank`
 - `tests/providers/semgrep/test_declared_target_coverage.py`
 - `tests/providers/semgrep/test_determinism.py`
 - `tests/providers/semgrep/test_execution_limits.py`
+- `tests/providers/semgrep/test_external_config_rule_id.py`
 - `tests/providers/semgrep/test_failures.py`
 - `tests/providers/semgrep/test_promotion_gate.py`
 - `tests/providers/semgrep/test_provider.py`

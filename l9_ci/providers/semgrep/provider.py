@@ -39,6 +39,8 @@ from .identities import (
     build_evidence_id,
     build_finding_fingerprint,
     build_finding_id,
+    external_rule_ids,
+    normalize_provider_rule_id,
 )
 from .report import validate_semgrep_report
 from .versioning import require_supported_semgrep_version
@@ -54,31 +56,6 @@ _SEVERITY_MAP: dict[str, Severity] = {
     "MEDIUM": Severity.MEDIUM,
     "LOW": Severity.LOW,
 }
-
-# Semgrep prefixes the check_id of a rule loaded from a local config with the
-# config's location (the ``--config`` path, dotted). For the SDK-packaged
-# ruleset that prefix is the SDK's own checkout/install location, so the same
-# rule reports a different check_id at every absolute path. The packaged
-# ruleset path is the one stable suffix that must survive: strip everything
-# before it so the id is identical across checkouts. Any other check_id (a
-# registry rule, a consumer rule, or a bare rule id) has no marker and is
-# returned unchanged.
-_PACKAGED_RULESET_ID_MARKER = "l9_ci.rulesets.semgrep."
-
-
-def _normalize_provider_rule_id(check_id: str) -> str:
-    """Return ``check_id`` with a location-dependent config-path prefix removed.
-
-    ``l9-ci semgrep run`` passes the packaged ruleset directory as an absolute
-    ``--config`` path, so Semgrep renders the rule id as
-    ``<checkout>...l9_ci.rulesets.semgrep.<language>.<rule>``. Keep only the
-    stable ``l9_ci.rulesets.semgrep.`` suffix; a check_id without that marker
-    is returned unchanged.
-    """
-    index = check_id.rfind(_PACKAGED_RULESET_ID_MARKER)
-    if index == -1:
-        return check_id
-    return check_id[index:]
 
 
 class SemgrepProvider:
@@ -368,6 +345,9 @@ class SemgrepProvider:
                 failures=(failure,),
                 limitations=validation.errors,
             )
+        external_ids = external_rule_ids(
+            context.execution_arguments, context.repository_root
+        )
         evidence_records: list[EvidenceRecord] = []
         findings: list[Finding] = []
         limitations: list[str] = []
@@ -375,7 +355,9 @@ class SemgrepProvider:
         results = report.get("results", [])
         for result in results:
             assert isinstance(result, Mapping)
-            provider_rule_id = _normalize_provider_rule_id(str(result["check_id"]))
+            provider_rule_id = normalize_provider_rule_id(
+                str(result["check_id"]), external_ids
+            )
             extra = result["extra"]
             assert isinstance(extra, Mapping)
             message = str(extra["message"])
@@ -497,7 +479,8 @@ class SemgrepProvider:
             report_errors,
             str | bytes,
         ):
-            for index, report_error in enumerate(report_errors):
+            for index, raw_error in enumerate(report_errors):
+                report_error = _with_stable_rule_id(raw_error, external_ids)
                 message = _semgrep_error_message(report_error, index)
                 limitations.append(message)
                 pair = _incomplete_analysis_pair(report_error)
@@ -822,6 +805,24 @@ def _incomplete_analysis_pair(error: Any) -> tuple[str, str, str] | None:
     rule_id = _optional_string(error.get("rule_id")) or "<unknown rule>"
     path = _optional_string(error.get("path")) or "<unknown path>"
     return rule_id, path, error_type
+
+
+def _with_stable_rule_id(error: Any, external_ids: Mapping[str, str]) -> Any:
+    """``error`` with the config location removed from the rule it names.
+
+    Semgrep repeats the rule ID in the message, and both reach the canonical
+    limitations.
+    """
+    if not isinstance(error, Mapping):
+        return error
+    raw = _optional_string(error.get("rule_id"))
+    if raw is None:
+        return error
+    stable = normalize_provider_rule_id(raw, external_ids)
+    message = error.get("message")
+    if isinstance(message, str):
+        message = message.replace(raw, stable)
+    return {**error, "rule_id": stable, "message": message}
 
 
 def _semgrep_error_is_fatal(error: Any) -> bool:

@@ -1,7 +1,7 @@
 """Run the packaged L9 Semgrep rules against their annotated fixtures.
 
-``tests/fixtures/semgrep/rules/python/<rule-file>.py`` pairs with
-``l9_ci/rulesets/semgrep/python/<rule-file>.yml``. Every line annotated
+``tests/fixtures/semgrep/rules/python/<rule-file>.py`` (or ``.pyfixture``) pairs
+with ``l9_ci/rulesets/semgrep/python/<rule-file>.yml``. Every line annotated
 ``ruleid`` must be flagged and every other line must not; ``semgrep --test``
 also fails when a rule in the paired file reports a line nobody annotated.
 The fixtures carry the exact false positives that failed
@@ -31,13 +31,17 @@ from tests.semgrep_requirement import requires_semgrep as _needs_semgrep
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "semgrep" / "rules" / "python"
-FIXTURED_RULE_FILES = ("l9-logging", "l9-routing", "l9-transport")
+FIXTURED_RULE_FILES = {
+    "l9-logging": ".pyfixture",
+    "l9-routing": ".py",
+    "l9-transport": ".py",
+}
 
 
 @pytest.mark.parametrize("stem", FIXTURED_RULE_FILES)
 def test_every_fixtured_rule_file_has_its_pair(stem: str) -> None:
     assert (ruleset_dir("python") / f"{stem}.yml").is_file()
-    fixture = FIXTURE_DIR / f"{stem}.py"
+    fixture = FIXTURE_DIR / f"{stem}{FIXTURED_RULE_FILES[stem]}"
     assert fixture.is_file(), f"missing Semgrep fixture {fixture}"
     text = fixture.read_text(encoding="utf-8")
     assert "# ruleid:" in text and "# ok:" in text, (
@@ -92,9 +96,13 @@ def test_packaged_python_rules_pass_their_fixtures() -> None:
     } <= checked, f"fixtures did not exercise every pinned rule: {sorted(checked)}"
 
 
-def test_insecure_mode_fixture_is_outside_python_extension_scanners() -> None:
-    # Its ruleid lines are deliberate world-writable modes. As .py, CodeQL
-    # default setup and bandit analyse them as product code; .pyfixture keeps
-    # them semgrep --test input only. Only this one fixture is renamed.
-    assert (FIXTURE_DIR / "l9-file-permissions.pyfixture").is_file()
-    assert not (FIXTURE_DIR / "l9-file-permissions.py").exists()
+@pytest.mark.parametrize("stem", ("l9-file-permissions", "l9-logging"))
+def test_deliberate_leak_fixtures_are_outside_python_extension_scanners(
+    stem: str,
+) -> None:
+    # Their ruleid lines are deliberate world-writable modes and secret-named
+    # values passed to a logger. As .py, CodeQL and bandit analyse them as
+    # product code (#187, eight py/clear-text-logging-sensitive-data alerts);
+    # .pyfixture keeps them semgrep --test input only.
+    assert (FIXTURE_DIR / f"{stem}.pyfixture").is_file()
+    assert not (FIXTURE_DIR / f"{stem}.py").exists()

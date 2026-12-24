@@ -185,7 +185,11 @@ def execute_and_normalize(
         )
     # The executed request's targets are the declared scope the report must
     # account for; normalization reconciles them against what was scanned.
-    normalization_context = replace(context, declared_targets=tuple(request.targets))
+    normalization_context = replace(
+        context,
+        declared_targets=tuple(request.targets),
+        execution_arguments=tuple(request.arguments),
+    )
     try:
         return provider.normalize(report, normalization_context)
     except Exception as exc:
