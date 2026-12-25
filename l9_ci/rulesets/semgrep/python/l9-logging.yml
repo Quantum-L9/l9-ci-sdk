@@ -54,7 +54,7 @@ rules:
     # auth_tokens_used and api_key_tokens_total are still reported. Qualifiers
     # that name a credential as plausibly as a count (cached_tokens,
     # generated_tokens, used_tokens, input_token singular) are deliberately
-    # NOT exempt. tests/fixtures/semgrep/rules/python/l9-logging.py pins both
+    # NOT exempt. tests/fixtures/semgrep/rules/python/l9-logging.pyfixture pins both
     # directions.
     patterns:
       - pattern-either:

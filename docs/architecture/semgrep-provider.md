@@ -13,7 +13,22 @@ The SDK does not parse terminal output.
 
 Native identity
 
-check_id is preserved exactly as provider_rule_id.
+check_id becomes provider_rule_id, without the location of the config the rule
+came from. Semgrep prefixes a local rule's ID with the dotted path of its
+`--config`, so an unchanged ID would differ on every runner and put an absolute
+path into canonical artifacts (#156):
+
+* a packaged rule starts at `l9_ci.rulesets.semgrep.`;
+* a rule from a config outside the repository (`--extra-config`, a materialized
+  rulepack) is its own `id`, behind its subfolder when the config is a folder. If
+  two such configs declare one ID, the later one becomes `config-<position>.<id>`;
+* a registry rule, and a rule inside the scanned repository, is unchanged.
+
+A caller that runs `normalize` itself passes the arguments it executed
+(`ProviderNormalizationContext.execution_arguments`). An imported report
+(`semgrep normalize`) does not say which configs it was run
+with, so only the packaged form is recognised there. Witnesses:
+`tests/providers/semgrep/test_external_config_rule_id.py`.
 
 Canonical identity is accepted only from:
 
@@ -95,14 +110,29 @@ Strict mode fails when:
 * findings exist but no policy was supplied;
 * bundle validation fails.
 
-Coverage limitation
+Coverage
 
-Until Semgrep target statistics are modeled through a verified versioned
-contract, coverage counts unique paths represented by findings. This is not a
-complete measure of all files scanned.
+Coverage is `complete` only when the report carries a non-empty
+`paths.scanned` and none of these holds. Each one makes it `partial`, and the
+limitation names the reason:
 
-The limitation must remain documented until a real report fixture confirms a
-stable scanned-path field.
+* the report has a fatal error entry;
+* a rule did not finish on a file (above);
+* a declared target in the run's languages was not scanned (above);
+* total identity loss: an identity map is loaded, the run has findings, and
+  none of them bound to a canonical ID. The `l9-ci semgrep` commands always
+  load a map.
+
+Two cases stay `complete` by decision, so a caller must not read coverage alone:
+
+* Some findings are unresolved and others are not. Each unresolved finding
+  carries its own limitation, and strict mode fails on it.
+* No identity map is loaded, which only the library API allows. An unbound
+  finding is still classified by its provider rule, so a required run cannot
+  pass on it (CTO ANSWER M-CI-015,
+  `docs/campaigns/ci-fr01/SDK-166.md` section 3).
+
+Witnesses: `tests/providers/semgrep/test_declared_target_coverage.py`.
 
 ## Packaged execution: `l9-ci semgrep run`
 

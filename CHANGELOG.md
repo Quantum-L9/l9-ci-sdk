@@ -6,6 +6,18 @@ a dated `## X.Y.Z - YYYY-MM-DD` section. Core's release engine
 (`Quantum-L9/l9-ci-core` `tools/l9_release`, declared in `.l9/release.json`)
 takes the GitHub Release notes from that section.
 
+## Unreleased
+
+### Fixed
+
+- **A Semgrep rule ID no longer carries the path of an external config (#156).**
+  #165 fixed this for the packaged ruleset only. A rule from a `--config` outside
+  the repository (`--extra-config`, a rulepack written by `semgrep compose
+  --materialize`) now reports its own `id`, the same on every machine, in
+  findings, fingerprints and limitations. A policy, waiver or baseline that
+  recorded the old path-bearing ID must use the rule's own ID.
+  `ProviderNormalizationContext` gains the optional `execution_arguments`.
+
 ## 2.6.0 - 2026-12-24
 
 A minor release. One additive CLI command, three additive exports and one new
