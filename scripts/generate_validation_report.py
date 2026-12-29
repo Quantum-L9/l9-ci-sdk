@@ -23,8 +23,10 @@ that is proven by the CI job (ci.yml) succeeding before this runs. Run:
 from __future__ import annotations
 import hashlib
 import json
+import os
 import subprocess
 import sys
+from collections.abc import Mapping
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -38,13 +40,21 @@ REPORT_PATH = REPO_ROOT / "VALIDATION_REPORT.json"
 SELF_GENERATED = {"VALIDATION_REPORT.json"}
 EXCLUDED_DIRS = {"memory-bank"}
 
+# The static checks Core's required check `Analyze (central Core)` runs through
+# `make check` (Repo.mk repo-check). On a pull request into the default branch
+# ci.yml does not run them (2026-12-29) and sets L9_STATIC_CHECKS_RUN_BY_CORE.
+CORE_OWNED_STATIC_COMMANDS = [
+    "python -m ruff check .",
+    "python -m ruff format --check .",
+    "python -m mypy l9_ci",
+]
+STATIC_CHECKS_RUN_BY_CORE_ENV = "L9_STATIC_CHECKS_RUN_BY_CORE"
+
 # The exact gate commands CI runs (AUD-008). Recorded as evidence, not executed
 # here.
 GATE_COMMANDS = [
     "python -m compileall l9_ci",
-    "python -m ruff check .",
-    "python -m ruff format --check .",
-    "python -m mypy l9_ci",
+    *CORE_OWNED_STATIC_COMMANDS,
     'make --no-print-directory repo-test-fast PYTEST_ARGS="--cov=l9_ci --cov-branch --cov-fail-under=83"',
 ]
 
@@ -93,6 +103,21 @@ def _versions(names: list[str]) -> dict[str, str]:
     return resolved
 
 
+def gate_command_evidence(environ: Mapping[str, str]) -> dict[str, list[str]]:
+    """Split the gate commands by who ran them on this event.
+
+    A command ci.yml did not run is never listed under ``gate_commands``.
+    """
+    if environ.get(STATIC_CHECKS_RUN_BY_CORE_ENV, "") != "true":
+        return {"gate_commands": list(GATE_COMMANDS), "gate_commands_run_by_core": []}
+    return {
+        "gate_commands": [
+            c for c in GATE_COMMANDS if c not in CORE_OWNED_STATIC_COMMANDS
+        ],
+        "gate_commands_run_by_core": list(CORE_OWNED_STATIC_COMMANDS),
+    }
+
+
 def build_report(files: list[str], digests: dict[str, str]) -> dict[str, object]:
     # Deterministic file-tree digest: sha256 over "sha256␣path\n" lines.
     tree = "".join(f"{digests[f]} {f}\n" for f in files)
@@ -109,7 +134,7 @@ def build_report(files: list[str], digests: dict[str, str]) -> dict[str, object]
         "python_version": ".".join(sys.version.split()[0].split(".")[:2]),
         "toolchain_versions": _versions(TOOLCHAIN),
         "dependency_versions": _versions(RUNTIME_DEPENDENCIES),
-        "gate_commands": GATE_COMMANDS,
+        **gate_command_evidence(os.environ),
         "file_count": len(files),
         "file_tree_digest": file_tree_digest,
     }

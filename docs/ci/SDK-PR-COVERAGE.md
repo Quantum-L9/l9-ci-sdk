@@ -43,6 +43,24 @@ The three `tests/rulesets` files also ignored `L9_REQUIRE_SEMGREP`, so they
 skipped even where the binary was required. All of these now use the shared
 decorator and run in the Semgrep step.
 
+### 2026-12-29: static checks on a pull request into `main` are Core's
+
+On a pull request into the default branch, the ci.yml job
+`Lint, type-check, test, coverage` no longer runs `ruff check`,
+`ruff format --check` and `mypy l9_ci`. Organization ruleset 30479387 requires
+Core's `org-ci.yml` and its check `Analyze (central Core)` on `main`, and that
+check runs `make check` (`Repo.mk` `repo-check`): the same three commands with
+the same pinned ruff and mypy. The job still runs and reports on every pull
+request, lists the three as "not run here" with that reason, and never counts
+them as passed; a step skipped with no declared reason fails it. They run here
+unchanged on a push to `main`, nightly, on dispatch and on a pull request into
+any other base. If the ruleset stops requiring Core on `main`, they return
+here: remove the three `if:` lines. The pull-request pytest step did not move.
+It carries the branch-coverage floor (`--cov-fail-under=83`), and Core's
+`test-fast` runs the same selection without coverage (`requirements-ci.txt`
+has no `pytest-cov`). `tests/architecture/test_l9_wiring.py` pins the
+condition and the steps that may carry it.
+
 ## Guard
 
 `tests/repository/test_pr_test_coverage.py` sits in a fast path, so it runs on

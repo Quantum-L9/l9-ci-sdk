@@ -17,6 +17,13 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request supersedes the run on its older head. Every
+# other event gets its own group (the run id), so a push to main, the nightly
+# run and a dispatch are never cancelled and never queue behind each other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate:
     name: Lint, type-check, test, coverage
@@ -39,6 +46,21 @@ jobs:
       # hiding what's downstream. The job as a whole still fails CLOSED — see
       # "Evaluate all gates" below, which inspects every step's outcome and
       # exits non-zero (blocking merge) if any gate failed.
+      #
+      # 2026-12-29: on a pull request into the default branch, ruff check,
+      # ruff format check and mypy do not run here. Organization ruleset
+      # 30479387 requires Core's org-ci.yml and its check
+      # `Analyze (central Core)` on main, and that check runs this
+      # repository's `make check` (Repo.mk repo-check: the same three commands,
+      # the same pinned ruff and mypy). Running them here too repeated a
+      # required verdict. They still run here on a push to main, nightly, on
+      # dispatch and on a pull request into any other base, where that
+      # requirement does not apply. If the ruleset stops requiring Core on
+      # main, remove the three `if:` lines so they return here.
+      # The pull-request pytest step stays: it carries the branch-coverage
+      # floor (--cov-fail-under=83), and Core's test-fast phase runs the same
+      # selection without coverage. tests/architecture/test_l9_wiring.py pins
+      # which steps carry the condition.
       # ----------------------------------------------------------------------
       - name: compileall
         id: compileall
@@ -46,14 +68,17 @@ jobs:
         run: python -m compileall l9_ci
       - name: ruff check
         id: ruff_check
+        if: github.event_name != 'pull_request' || github.base_ref != github.event.repository.default_branch
         continue-on-error: true
         run: python -m ruff check .
       - name: ruff format check
         id: ruff_format
+        if: github.event_name != 'pull_request' || github.base_ref != github.event.repository.default_branch
         continue-on-error: true
         run: python -m ruff format --check .
       - name: mypy
         id: mypy
+        if: github.event_name != 'pull_request' || github.base_ref != github.event.repository.default_branch
         continue-on-error: true
         run: python -m mypy l9_ci
       - name: pytest + branch coverage (pull-request selection)
@@ -162,6 +187,10 @@ jobs:
       - name: Generate commit-bound validation evidence
         id: gen_evidence
         continue-on-error: true
+        env:
+          # "true" only where the three static checks above did not run here;
+          # the report then lists them as Core's, not as commands this job ran.
+          L9_STATIC_CHECKS_RUN_BY_CORE: ${{ github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch }}
         run: python scripts/generate_validation_report.py
       - name: Tracked manifest must be current
         id: manifest_check
@@ -190,6 +219,7 @@ jobs:
       - name: Evaluate all gates (fail closed only after every gate has run)
         if: always()
         env:
+          CORE_OWNS_STATIC: ${{ github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch }}
           R_COMPILEALL: ${{ steps.compileall.outcome }}
           R_RUFF_CHECK: ${{ steps.ruff_check.outcome }}
           R_RUFF_FORMAT: ${{ steps.ruff_format.outcome }}
@@ -210,30 +240,47 @@ jobs:
             echo "| Gate | Outcome |"
             echo "|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
+          # A gate passes only on `success`. A step that did not run is never
+          # reported as passed: it is listed as not run, with the declared
+          # reason passed as the third argument. A step skipped with no
+          # declared reason, or with any other outcome, fails the job.
           check() {
             name="$1"
             outcome="$2"
-            if [ "$outcome" = "failure" ]; then
-              echo "| $name | ❌ failure |" >> "$GITHUB_STEP_SUMMARY"
-              echo "::error::Gate failed: $name"
-              failed=1
+            not_run_reason="${3:-}"
+            if [ "$outcome" = "success" ]; then
+              echo "| $name | ✅ success |" >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$outcome" = "skipped" ] && [ -n "$not_run_reason" ]; then
+              echo "| $name | ➖ not run here: $not_run_reason |" >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "| $name | ✅ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+              echo "| $name | ❌ ${outcome:-no outcome} |" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::Gate did not pass: $name (${outcome:-no outcome})"
+              failed=1
             fi
           }
+          core_static=""
+          if [ "$CORE_OWNS_STATIC" = "true" ]; then
+            core_static="owned by Core's required check Analyze (central Core) on a pull request into the default branch"
+          fi
+          pr_selection=""
+          whole_suite=""
+          case "$GITHUB_EVENT_NAME" in
+            schedule|workflow_dispatch) pr_selection="the whole suite runs on this event" ;;
+            *) whole_suite="the pull-request selection runs on this event" ;;
+          esac
           check "compileall" "$R_COMPILEALL"
-          check "ruff check" "$R_RUFF_CHECK"
-          check "ruff format check" "$R_RUFF_FORMAT"
-          check "mypy" "$R_MYPY"
-          check "pytest + branch coverage" "$R_PYTEST_COV"
-          check "pytest + branch coverage (whole suite)" "$R_PYTEST_COV_FULL"
+          check "ruff check" "$R_RUFF_CHECK" "$core_static"
+          check "ruff format check" "$R_RUFF_FORMAT" "$core_static"
+          check "mypy" "$R_MYPY" "$core_static"
+          check "pytest + branch coverage" "$R_PYTEST_COV" "$pr_selection"
+          check "pytest + branch coverage (whole suite)" "$R_PYTEST_COV_FULL" "$whole_suite"
           check "semgrep rule fixtures" "$R_SEMGREP_FIXTURES"
           check "gitleaks fixture tests" "$R_GITLEAKS_FIXTURES"
           check "critical gate evaluator 100% branch coverage" "$R_GATE_EVAL_COV"
           check "generate commit-bound validation evidence" "$R_GEN_EVIDENCE"
           check "tracked manifest must be current" "$R_MANIFEST"
           if [ "$failed" -eq 1 ]; then
-            echo "One or more gates failed (see summary above). Every gate ran this invocation; nothing was skipped."
+            echo "One or more gates did not pass (see summary above). No later gate was hidden by an earlier failure."
             exit 1
           fi
-          echo "All gates passed."
+          echo "Every gate that runs on this event passed; a gate listed as not run is not evidence from this job."
