@@ -43,8 +43,10 @@ updated: 2026-07-27
 - New-secret scanning is the only default hard-blocking job.
 - The final gate is rule-mode aware.
 - Self-CI validation, Semgrep, audit, and SBOM are advisory. Ruff and mypy run
-  once per PR, blocking, in `ci.yml`'s required job
-  `Lint, type-check, test, coverage`.
+  once per PR, blocking: in Core's required check `Analyze (central Core)`
+  (`make check`) on a PR into `main`, and in `ci.yml`'s required job
+  `Lint, type-check, test, coverage` on any other event
+  (`docs/ci/SDK-PR-COVERAGE.md`, 2026-12-29).
 - Organization analysis (`Analyze (central Core)`) is run by the org ruleset
   from `Quantum-L9/l9-ci-core` `main` `org-ci.yml`; no Core caller, Core
   SHA, or SDK SHA lives in this tree.

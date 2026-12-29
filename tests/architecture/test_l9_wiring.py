@@ -254,7 +254,9 @@ def test_a_pull_request_head_runs_self_validation_once() -> None:
 
 def test_ruff_and_mypy_run_only_in_the_required_job() -> None:
     # The required check runs them over the whole tree; an advisory copy in
-    # l9-self-ci.yml repeated them and could never change a verdict.
+    # l9-self-ci.yml repeated them and could never change a verdict. On a pull
+    # request into the default branch Core's required check runs them instead
+    # (test_only_the_core_owned_static_checks_skip_on_a_default_branch_pr).
     validate = _load_workflow("ci.yml")["jobs"]["validate"]
     assert validate["name"] == "Lint, type-check, test, coverage"
     commands = {step.get("run") for step in validate["steps"]}
@@ -272,6 +274,129 @@ def test_ruff_and_mypy_run_only_in_the_required_job() -> None:
         if re.match(r"\s*(python3? -m )?(ruff|mypy)\s", line)
     ]
     assert repeated == [], f"l9-self-ci.yml repeats ci.yml static checks: {repeated}"
+
+
+# ci.yml steps Core's required check also runs on a pull request into the
+# default branch (`make check`, Repo.mk repo-check). Only these may carry the
+# condition below; every other gate runs on every pull request.
+CORE_OWNED_ON_DEFAULT_BRANCH_PR = {
+    "ruff_check": "python -m ruff check .",
+    "ruff_format": "python -m ruff format --check .",
+    "mypy": "python -m mypy l9_ci",
+}
+NOT_A_DEFAULT_BRANCH_PR = (
+    "github.event_name != 'pull_request' || "
+    "github.base_ref != github.event.repository.default_branch"
+)
+IS_A_DEFAULT_BRANCH_PR = (
+    "${{ github.event_name == 'pull_request' && "
+    "github.base_ref == github.event.repository.default_branch }}"
+)
+
+
+def test_only_the_core_owned_static_checks_skip_on_a_default_branch_pr() -> None:
+    validate = _load_workflow("ci.yml")["jobs"]["validate"]
+    assert "if" not in validate, "the required job must report on every event"
+    steps = {step["id"]: step for step in validate["steps"] if "id" in step}
+    for step_id, command in CORE_OWNED_ON_DEFAULT_BRANCH_PR.items():
+        assert steps[step_id]["run"] == command
+        assert steps[step_id]["if"] == NOT_A_DEFAULT_BRANCH_PR, step_id
+    # The same commands are what Core runs: Repo.mk repo-check.
+    recipe = re.search(
+        r"^repo-check:.*\n((?:\t.+\n)+)",
+        (REPO_ROOT / "Repo.mk").read_text(encoding="utf-8"),
+        re.M,
+    )
+    assert recipe, "repo-check recipe not found in Repo.mk"
+    assert [
+        line.strip().replace("$(PYTHON)", "python")
+        for line in recipe.group(1).splitlines()
+    ] == list(CORE_OWNED_ON_DEFAULT_BRANCH_PR.values())
+    # No other step may depend on the pull request's base, and the only other
+    # conditions are the two event selections of the pytest steps.
+    event_only = {
+        "pytest_cov": (
+            "github.event_name != 'schedule' && "
+            "github.event_name != 'workflow_dispatch'"
+        ),
+        "pytest_cov_full": (
+            "github.event_name == 'schedule' || "
+            "github.event_name == 'workflow_dispatch'"
+        ),
+    }
+    for step in validate["steps"]:
+        step_id = step.get("id")
+        if step_id in CORE_OWNED_ON_DEFAULT_BRANCH_PR:
+            continue
+        condition = step.get("if")
+        if step_id in event_only:
+            assert condition == event_only[step_id], step_id
+        elif step_id is None:
+            assert condition in (None, "always()"), step
+        else:
+            assert condition is None, f"{step_id} must run on every event"
+    # The pull-request pytest step carries the coverage floor Core does not.
+    assert "--cov-fail-under=83" in steps["pytest_cov"]["run"]
+
+
+def test_a_skipped_gate_is_never_reported_as_passed() -> None:
+    validate = _load_workflow("ci.yml")["jobs"]["validate"]
+    evaluate = validate["steps"][-1]
+    assert evaluate["if"] == "always()"
+    assert evaluate["env"]["CORE_OWNS_STATIC"] == IS_A_DEFAULT_BRANCH_PR
+    run = evaluate["run"]
+    # Pass only on success; a skip needs a declared reason, else it fails.
+    assert 'if [ "$outcome" = "success" ]; then' in run
+    assert '[ "$outcome" = "skipped" ] && [ -n "$not_run_reason" ]' in run
+    for name, env in (
+        ("ruff check", "R_RUFF_CHECK"),
+        ("ruff format check", "R_RUFF_FORMAT"),
+        ("mypy", "R_MYPY"),
+    ):
+        assert f'check "{name}" "${env}" "$core_static"' in run
+    for name, env in (
+        ("compileall", "R_COMPILEALL"),
+        ("semgrep rule fixtures", "R_SEMGREP_FIXTURES"),
+        ("gitleaks fixture tests", "R_GITLEAKS_FIXTURES"),
+        ("critical gate evaluator 100% branch coverage", "R_GATE_EVAL_COV"),
+        ("generate commit-bound validation evidence", "R_GEN_EVIDENCE"),
+        ("tracked manifest must be current", "R_MANIFEST"),
+    ):
+        assert f'check "{name}" "${env}"\n' in run, name
+    evidence = next(s for s in validate["steps"] if s.get("id") == "gen_evidence")
+    assert evidence["env"] == {"L9_STATIC_CHECKS_RUN_BY_CORE": IS_A_DEFAULT_BRANCH_PR}
+
+
+def test_validation_evidence_does_not_claim_commands_core_ran() -> None:
+    spec = importlib.util.spec_from_file_location(
+        "l9_generate_validation_report",
+        REPO_ROOT / "scripts" / "generate_validation_report.py",
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    report = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(report)
+    static = list(CORE_OWNED_ON_DEFAULT_BRANCH_PR.values())
+    assert report.CORE_OWNED_STATIC_COMMANDS == static
+    for environ in ({}, {report.STATIC_CHECKS_RUN_BY_CORE_ENV: "false"}):
+        here = report.gate_command_evidence(environ)
+        assert here["gate_commands"] == report.GATE_COMMANDS
+        assert here["gate_commands_run_by_core"] == []
+    core = report.gate_command_evidence({report.STATIC_CHECKS_RUN_BY_CORE_ENV: "true"})
+    assert core["gate_commands_run_by_core"] == static
+    assert not set(static) & set(core["gate_commands"])
+    assert sorted(core["gate_commands"] + static) == sorted(report.GATE_COMMANDS)
+
+
+def test_only_a_pull_request_run_is_cancelled_by_a_newer_one() -> None:
+    concurrency = _load_workflow("ci.yml")["concurrency"]
+    assert concurrency == {
+        "group": (
+            "${{ github.workflow }}-"
+            "${{ github.event.pull_request.number || github.run_id }}"
+        ),
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    }
 
 
 def test_governance_files_are_valid_json() -> None:

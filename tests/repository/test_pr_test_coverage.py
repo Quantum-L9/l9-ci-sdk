@@ -58,6 +58,18 @@ def _recipe_selection_args() -> list[str]:
     ]
 
 
+def _own_selection_env() -> dict[str, str]:
+    """The environment without options an outer runner added to this run.
+
+    Core's required check narrows a pull request's tests by setting
+    ``PYTEST_ADDOPTS`` to ``--ignore`` every file the change cannot affect
+    (l9-ci-core ``docs/pr-test-scope.md``). A nested pytest inherits it, so the
+    collection below would report that run's narrowing as files Repo.mk does
+    not select. This guard measures the repository's own selection.
+    """
+    return {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+
+
 def _collected_files(*args: str) -> set[str]:
     result = subprocess.run(
         [
@@ -71,6 +83,7 @@ def _collected_files(*args: str) -> set[str]:
             *args,
         ],
         cwd=REPO_ROOT,
+        env=_own_selection_env(),
         capture_output=True,
         text=True,
         check=False,
